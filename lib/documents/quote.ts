@@ -24,6 +24,7 @@ export type DocumentStudio = {
   email: string | null
   phone: string | null
   address: string | null
+  logo_path?: string | null
 }
 
 export type QuoteDocument = {

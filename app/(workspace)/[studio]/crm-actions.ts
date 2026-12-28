@@ -88,11 +88,18 @@ export async function saveService(slug: string, id: string | null, _: FormState,
   const parsed = serviceInput.safeParse(fields(form))
   if (!parsed.success) return formError(parsed.error)
 
-  const command = id ? db.from("services").update(parsed.data).eq("studio_id", studio.id).eq("id", id)
-    : db.from("services").insert({ ...parsed.data, studio_id: studio.id })
-  const { data, error } = await command.select("id").single()
-  if (error) return { error: error.code === "23505" ? "An active service already uses this name." : "Unable to save the service." }
-  redirect(`/${slug}/services/${data.id}`)
+  const isPackage = form.get("kind") === "package"
+  const components = z.array(identifier).max(20).safeParse(isPackage ? [...new Set(form.getAll("components"))] : [])
+  if (!components.success || (isPackage && components.data.length < 2)) return { error: "Select at least two services for the package." }
+
+  const { data, error } = await db.rpc("save_catalog_entry", {
+    target_studio: studio.id, target_service: id, details: { ...parsed.data, is_package: isPackage }, components: components.data,
+  })
+  if (error?.code === "23505") return { error: "An active service already uses this name." }
+  if (error?.code === "22023") return { error: "A package must contain individual services. Services already included in a package cannot become packages." }
+  if (error?.code === "P0003") return { error: "An active plan is required to add catalog entries." }
+  if (error || !data) return { error: "Unable to save the service." }
+  redirect(`/${slug}/services/${data}`)
 }
 
 export async function archiveService(slug: string, id: string, archived: boolean, _: FormState): Promise<FormState> {

@@ -1,7 +1,8 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { BadgeCheck } from "lucide-react"
-import { publicClient } from "@/lib/documents/quote-data"
+import { allowRequest } from "@/lib/security/rate-limit"
+import { adminClient } from "@/lib/supabase/admin"
 import { warrantyTypes, type WarrantyType } from "@/lib/documents/warranty"
 import { statusLabel } from "@/lib/format"
 import { identifier } from "@/lib/forms"
@@ -10,8 +11,8 @@ export const metadata: Metadata = { title: "Verify a warranty", referrer: "no-re
 
 export default async function VerifyWarranty({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
-  if (!identifier.safeParse(token).success) notFound()
-  const { data, error } = await publicClient().rpc("verify_warranty", { link_token: token })
+  if (!identifier.safeParse(token).success || !(await allowRequest("warranty-view", 120, 60))) notFound()
+  const { data, error } = await adminClient().rpc("verify_warranty", { link_token: token })
   if (error) throw new Error("Unable to verify the warranty", { cause: error })
   if (!data) notFound()
 

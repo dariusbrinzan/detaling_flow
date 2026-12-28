@@ -16,7 +16,7 @@ export default async function Services({ params, searchParams }: {
   const page = readPage(pageParam)
   const start = (page - 1) * pageSize
 
-  let query = db.from("services").select("id, name, description, price_minor, tax_bps, duration_minutes, archived_at")
+  let query = db.from("services").select("id, name, description, price_minor, tax_bps, duration_minutes, is_package, archived_at")
     .eq("studio_id", studio.id).order("name").order("id").range(start, start + pageSize)
   if (status === "archived") query = query.not("archived_at", "is", null)
   else if (status !== "all") query = query.is("archived_at", null)
@@ -39,7 +39,7 @@ export default async function Services({ params, searchParams }: {
         <thead><tr><th>Service</th><th>Price before tax</th><th>Tax</th><th>Duration</th><th>Status</th></tr></thead>
         <tbody>
           {data.slice(0, pageSize).map((service) => <tr key={service.id}>
-            <td><Link className="font-medium hover:text-primary hover:underline" href={`/${slug}/services/${service.id}`}>{service.name}</Link>
+            <td><Link className="font-medium hover:text-primary hover:underline" href={`/${slug}/services/${service.id}`}>{service.name}</Link>{service.is_package && <span className="ml-2 text-xs text-muted-foreground">Package</span>}
               {service.description && <p className="mt-1 max-w-xs truncate text-xs text-muted-foreground">{service.description}</p>}</td>
             <td className="whitespace-nowrap">{money(service.price_minor, studio.currency, studio.locale)}</td>
             <td>{service.tax_bps / 100}%</td><td>{service.duration_minutes} min</td><td>{service.archived_at ? "Archived" : "Active"}</td>

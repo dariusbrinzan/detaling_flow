@@ -19,6 +19,7 @@ export async function authenticate(_: AuthState, form: FormData): Promise<AuthSt
   const db = await serverClient()
   const next = invitationPath(form.get("next"))
   if (form.get("intent") === "register") {
+    if (process.env.DETAILFLOW_DEMO_MODE === "true") return { error: "Use the Apex demo to explore this environment." }
     const origin = process.env.APP_URL
     if (!origin) return { error: "The application URL is required for registration." }
     const callback = new URL("/auth/callback", origin)

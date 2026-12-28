@@ -7,14 +7,15 @@ import { statusLabel } from "@/lib/format"
 import type { FormState } from "@/lib/forms"
 
 export type AppointmentFormData = {
-  customer_id: string; vehicle_id: string; employee_id: string | null; date: string; time: string
+  customer_id: string; vehicle_id: string; employee_id: string | null; location_id: string | null; date: string; time: string
   duration: number; status: AppointmentStatus; price_minor: number; notes: string; services: string[]
 }
 
-export function AppointmentForm({ action, customers, vehicles, staff, services, currency, record, initialDate }: {
+export function AppointmentForm({ action, customers, vehicles, staff, locations, services, currency, record, initialDate }: {
   action: (state: FormState, form: FormData) => Promise<FormState>
   customers: { id: string; full_name: string }[]
   vehicles: { id: string; customer_id: string; make: string; model: string; plate: string | null }[]
+  locations: { id: string; name: string }[]
   staff: { user_id: string; display_name: string }[]
   services: { id: string; name: string; duration_minutes: number; price_minor: number }[]
   currency: string
@@ -51,6 +52,9 @@ export function AppointmentForm({ action, customers, vehicles, staff, services, 
       <Field label="Assigned employee"><select className="control" name="employee_id" defaultValue={record?.employee_id ?? ""}>
         <option value="">Unassigned</option>{staff.map((employee) => <option key={employee.user_id} value={employee.user_id}>{employee.display_name}</option>)}
       </select></Field>
+      {locations.length ? <Field label="Location"><select className="control" name="location_id" defaultValue={record?.location_id ?? ""}>
+        <option value="">Unassigned</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+      </select></Field> : <input name="location_id" type="hidden" value="" />}
       <Field label="Status"><select className="control" name="status" defaultValue={record?.status ?? "pending"}>
         {appointmentStatuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
       </select></Field>

@@ -11,6 +11,7 @@ const appointmentInput = z.object({
   customer_id: identifier,
   vehicle_id: identifier,
   employee_id: optionalId,
+  location_id: optionalId,
   date: z.iso.date(),
   time: z.iso.time({ precision: -1 }),
   duration: z.coerce.number().int().min(1).max(10080),
@@ -21,6 +22,7 @@ const appointmentInput = z.object({
 })
 
 function scheduleError(code: string) {
+  if (code === "P0003") return { error: "An active plan is required to schedule appointments." }
   if (code === "23P01") return { error: "The vehicle or assigned employee already has an appointment at that time." }
   if (code === "23503" || code === "22023") return { error: "Check the selected customer, vehicle, employee and services." }
   return { error: "Unable to update the appointment. Try again." }

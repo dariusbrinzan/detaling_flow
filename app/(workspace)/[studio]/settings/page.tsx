@@ -16,7 +16,7 @@ export default async function StudioSettings({ params }: { params: Promise<{ stu
   const logo = settings.logo_path ? await db.storage.from("studio-branding").createSignedUrl(settings.logo_path, 120) : null
 
   return <>
-    <Heading title="Business settings" description="Studio information, branding, opening hours and communication preferences." />
+    <Heading title="Business settings" description="Studio information, branding, opening hours and communication preferences." action={<Link className="text-sm text-primary hover:underline" href={`/${slug}/settings/locations`}>Business locations</Link>} />
     <div className="max-w-3xl space-y-4">
       <Section title="Studio logo">
         {logo?.data && <a className="mb-3 block text-sm text-primary hover:underline" href={logo.data.signedUrl} target="_blank" rel="noreferrer">View current logo</a>}
@@ -52,7 +52,10 @@ export default async function StudioSettings({ params }: { params: Promise<{ stu
         <Field label="Booking headline"><input className="control" name="booking_headline" defaultValue={settings.booking_settings.headline ?? ""} maxLength={140} /></Field>
         <Field label="Booking description"><textarea className="control min-h-20" name="booking_description" defaultValue={settings.booking_settings.description ?? ""} maxLength={8000} /></Field>
         {settings.booking_settings.enabled && <Link href={`/book/${slug}`} className="inline-block text-sm text-primary hover:underline">Open booking page</Link>}
-        <h2 className="border-t border-border pt-4 font-semibold">Email preferences</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-4">
+          <h2 className="font-semibold">Email preferences</h2>
+          <Link className="text-sm text-primary hover:underline" href={`/${slug}/settings/delivery`}>Delivery history</Link>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">{Object.entries(notificationEvents).map(([key, label]) => <label key={key} className="flex items-center gap-2 text-sm">
           <input type="checkbox" name={key} defaultChecked={settings.notification_preferences[key] === true} />{label}
         </label>)}</div>

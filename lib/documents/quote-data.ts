@@ -2,6 +2,8 @@ import "server-only"
 import { notFound } from "next/navigation"
 import { createClient } from "@supabase/supabase-js"
 import { identifier } from "@/lib/forms"
+import { allowRequest } from "@/lib/security/rate-limit"
+import { adminClient } from "@/lib/supabase/admin"
 import { supabaseConfig } from "@/lib/supabase/env"
 import { requireStudio } from "@/lib/workspace"
 import type { DocumentStudio, QuoteDocument } from "./quote"
@@ -15,8 +17,8 @@ export function publicClient() {
 }
 
 export async function getPublicQuote(token: string): Promise<QuoteDocument> {
-  if (!identifier.safeParse(token).success) notFound()
-  const { data, error } = await publicClient().rpc("get_public_quote", { link_token: token })
+  if (!identifier.safeParse(token).success || !(await allowRequest("quote-view", 120, 60))) notFound()
+  const { data, error } = await adminClient().rpc("get_public_quote", { link_token: token })
   if (error) throw new Error("Unable to load public quotation", { cause: error })
   if (!data) notFound()
   return data
@@ -28,7 +30,7 @@ export async function getQuote(slug: string, id: string) {
   const [record, total, branding] = await Promise.all([
     db.from("quotes").select("*, quote_items(*)").eq("studio_id", studio.id).eq("id", id).maybeSingle(),
     db.rpc("quote_totals", { target_studio: studio.id, target_quote: id }),
-    db.from("studios").select("name, brand_color, email, phone, address").eq("id", studio.id).single(),
+    db.from("studios").select("name, brand_color, email, phone, address, logo_path").eq("id", studio.id).single(),
   ])
   const error = record.error || total.error || branding.error
   if (error) throw new Error("Unable to load quotation", { cause: error })

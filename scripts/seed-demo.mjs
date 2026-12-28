@@ -26,6 +26,31 @@ async function ensureUser(email, password) {
 const owner = await ensureUser(DEMO_EMAIL, DEMO_PASSWORD)
 const technician = await ensureUser("apex-technician@example.com", randomBytes(32).toString("base64url"))
 const frontDesk = await ensureUser("apex-front-desk@example.com", randomBytes(32).toString("base64url"))
-const { error } = await db.rpc("seed_apex", { owner_id: owner, technician_id: technician, front_desk_id: frontDesk })
+const { data: studio, error } = await db.rpc("seed_apex", { owner_id: owner, technician_id: technician, front_desk_id: frontDesk })
 if (error) throw error
+const { error: demoError } = await db.from("studios").update({ demo_workspace: true }).eq("id", studio)
+if (demoError) throw demoError
+const packages = {
+  "Gloss and protect package": ["Exterior detailing", "One-stage polishing"],
+  "New car protection package": ["Front-end PPF", "Ceramic coating", "Leather protection"],
+}
+const entries = [...new Set(Object.entries(packages).flatMap(([name, services]) => [name, ...services]))]
+const { data: catalog, error: catalogError } = await db.from("services").select("id, name")
+  .eq("studio_id", studio).is("archived_at", null).in("name", entries)
+if (catalogError) throw catalogError
+const ids = new Map(catalog.map(({ name, id }) => [name, id]))
+
+for (const [name, services] of Object.entries(packages)) {
+  const parent = ids.get(name)
+  const parts = services.map((service) => ids.get(service))
+  if (!parent || parts.some((service) => !service)) continue
+  const { error: packageError } = await db.from("service_package_items").upsert(
+    parts.map((service) => ({ studio_id: studio, package_id: parent, service_id: service })),
+    { onConflict: "studio_id,package_id,service_id", ignoreDuplicates: true },
+  )
+  if (packageError) throw packageError
+  const { error: updateError } = await db.from("services").update({ is_package: true }).eq("studio_id", studio).eq("id", parent)
+  if (updateError) throw updateError
+}
+
 console.log("Apex Auto Detailing demo is ready.")

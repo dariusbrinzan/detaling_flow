@@ -43,14 +43,25 @@ export function VehicleForm({ action, record, customers, customerId }: {
   </RecordForm>
 }
 
-export function ServiceForm({ action, currency, vat, record }: {
+export function ServiceForm({ action, currency, vat, options, components, record }: {
   action: Action
   currency: string
   vat: number
-  record?: { name: string; description: string; price_minor: number; materials_minor: number; tax_bps: number; duration_minutes: number }
+  options: { id: string; name: string }[]
+  components: string[]
+  record?: { name: string; description: string; is_package: boolean; price_minor: number; materials_minor: number; tax_bps: number; duration_minutes: number }
 }) {
   return <RecordForm action={action} label={record ? "Save service" : "Create service"}>
+    <Field label="Catalog type"><select className="control" name="kind" defaultValue={record?.is_package ? "package" : "service"}>
+      <option value="service">Individual service</option><option value="package">Pricing package</option>
+    </select></Field>
     <Field label="Service name"><input className="control" name="name" defaultValue={record?.name} maxLength={120} required /></Field>
+    {!!options.length && <fieldset className="space-y-2 rounded-lg border border-border p-3">
+      <legend className="px-1 text-sm font-medium">Included services for a package</legend>
+      <div className="grid max-h-48 gap-2 overflow-auto sm:grid-cols-2">{options.map((entry) => <label key={entry.id} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="components" value={entry.id} defaultChecked={components.includes(entry.id)} />{entry.name}
+      </label>)}</div>
+    </fieldset>}
     <Field label="Description"><textarea className="control min-h-20" name="description" defaultValue={record?.description} maxLength={8000} /></Field>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={`Price before tax (${currency})`}><input className="control" name="price_minor" type="number" min={0} step="0.01" defaultValue={record ? record.price_minor / 100 : ""} required /></Field>

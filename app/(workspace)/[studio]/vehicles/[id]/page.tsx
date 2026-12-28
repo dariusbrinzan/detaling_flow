@@ -32,14 +32,15 @@ export default async function Vehicle({ params, searchParams }: {
   }
   if (!identifier.safeParse(id).success) notFound()
 
-  const [record, orders, warranties] = await Promise.all([
+  const [record, orders, warranties, inspections] = await Promise.all([
     db.from("vehicles").select("*, customers(full_name)").eq("studio_id", studio.id).eq("id", id).maybeSingle(),
     db.from("work_orders").select("id, number, status, completed_at, quotes(quote_items(description))").eq("studio_id", studio.id)
       .eq("vehicle_id", id).order("created_at", { ascending: false }).limit(50),
     db.from("warranties").select("id, number, type, manufacturer, product, installed_on, expires_on, maintenance_on, revoked_at")
       .eq("studio_id", studio.id).eq("vehicle_id", id).order("installed_on", { ascending: false }),
+    db.from("inspections").select("id, stage, created_at").eq("studio_id", studio.id).eq("vehicle_id", id).order("created_at", { ascending: false }).limit(50),
   ])
-  const error = record.error || orders.error || warranties.error
+  const error = record.error || orders.error || warranties.error || inspections.error
   if (error) throw new Error("Unable to load the vehicle profile", { cause: error })
   if (!record.data) notFound()
 
@@ -75,6 +76,12 @@ export default async function Vehicle({ params, searchParams }: {
           {canEdit && <Link className="mt-3 inline-block text-sm text-primary hover:underline" href={`/${slug}/warranties/new?vehicle=${id}`}>Issue warranty</Link>}
         </Section>
       </div>
+      <Section title="Vehicle inspections">
+        {inspections.data?.length ? <ul className="mb-3 space-y-2 text-sm">{inspections.data.map((entry) => <li key={entry.id}>
+          <Link className="text-primary hover:underline" href={`/${slug}/inspections/${entry.id}`}>{statusLabel(entry.stage)} · {dateTime(entry.created_at, studio.timezone, studio.locale)}</Link>
+        </li>)}</ul> : <Empty>No vehicle inspections yet.</Empty>}
+        <Link className="text-sm text-primary hover:underline" href={`/${slug}/inspections/new?vehicle=${id}`}>New inspection</Link>
+      </Section>
       <Section title="Vehicle photos"><CustomerFiles slug={slug} customer={vehicle.customer_id} vehicle={id} /></Section>
     </div>
   </>

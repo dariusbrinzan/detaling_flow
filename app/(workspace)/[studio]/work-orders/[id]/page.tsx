@@ -11,7 +11,7 @@ import { getQuote } from "@/lib/documents/quote-data"
 import { dateTime, money, statusLabel } from "@/lib/format"
 import { identifier } from "@/lib/forms"
 import { requireStudio } from "@/lib/workspace"
-import { recordPayment, updateOrder } from "../actions"
+import { assignLocation, recordPayment, updateOrder } from "../actions"
 
 const nextStatus: Partial<Record<string, string>> = {
   confirmed: "in_progress", in_progress: "quality_inspection", quality_inspection: "ready_for_pickup", ready_for_pickup: "completed",
@@ -22,12 +22,13 @@ export default async function WorkOrder({ params }: { params: Promise<{ studio: 
   const { studio, db, role, userId } = await requireStudio(slug)
   if (!identifier.safeParse(id).success) notFound()
 
-  const [record, staff, payments] = await Promise.all([
+  const [record, staff, locations, payments] = await Promise.all([
     db.from("work_orders").select("*").eq("studio_id", studio.id).eq("id", id).maybeSingle(),
     db.from("memberships").select("user_id, display_name").eq("studio_id", studio.id).order("display_name"),
+    db.from("locations").select("id, name").eq("studio_id", studio.id).order("name"),
     db.from("payments").select("id, amount_minor, method, paid_at").eq("studio_id", studio.id).eq("work_order_id", id).order("paid_at", { ascending: false }),
   ])
-  const error = record.error || staff.error || payments.error
+  const error = record.error || staff.error || locations.error || payments.error
   if (error) throw new Error("Unable to load the work order", { cause: error })
   const order = record.data
   if (!order) notFound()
@@ -63,6 +64,13 @@ export default async function WorkOrder({ params }: { params: Promise<{ studio: 
             </RecordForm>}
           </div>}
         </Section>
+        {!!locations.data?.length && <Section title="Location">
+          {canEdit ? <RecordForm compact action={assignLocation.bind(null, slug, id)} label="Assign location">
+            <Field label="Job location"><select className="control" name="location" defaultValue={order.location_id ?? ""}>
+              <option value="">Unassigned</option>{locations.data.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
+            </select></Field>
+          </RecordForm> : <p className="text-sm">{locations.data.find((entry) => entry.id === order.location_id)?.name ?? "Unassigned"}</p>}
+        </Section>}
         <Section title="Payments">
           <p className="mb-3 text-sm font-medium">{balance === 0 ? "Paid" : order.paid_minor > 0 ? "Partially paid" : "Unpaid"}</p>
           <dl className="mb-3 grid grid-cols-2 gap-2 text-sm"><dt>Paid</dt><dd className="text-right">{money(order.paid_minor, document.currency)}</dd>

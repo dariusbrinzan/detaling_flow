@@ -6,6 +6,7 @@ import { Empty, Heading, Section } from "@/components/records"
 import { RevenueChart } from "@/components/revenue-chart"
 import { localDateTime } from "@/lib/calendar"
 import { dateTime, money, statusLabel } from "@/lib/format"
+import { dictionary } from "@/lib/i18n"
 import { requireStudio } from "@/lib/workspace"
 
 type Dashboard = {
@@ -26,6 +27,7 @@ export default async function Overview({ params, searchParams }: {
   searchParams: Promise<{ from?: string; to?: string; currency?: string }>
 }) {
   const { studio, role, db } = await requireStudio((await params).studio)
+  const copy = dictionary(studio.locale)
   const base = `/${studio.slug}`
   const search = await searchParams
   const days = rangeSchema.safeParse(search)
@@ -42,29 +44,29 @@ export default async function Overview({ params, searchParams }: {
   const report: Dashboard = data
   const displayMoney = (value: number) => money(value, currency, studio.locale)
   const stats = [
-    { label: "Revenue collected", value: displayMoney(report.revenue), icon: CircleDollarSign, href: "/work-orders" },
-    { label: "Completed jobs", value: report.completed, icon: CheckCircle2, href: "/work-orders?status=completed" },
-    { label: "Upcoming appointments", value: report.upcoming, icon: Calendar, href: "/calendar" },
-    { label: "Active customers", value: report.active_customers, icon: UsersRound, href: "/customers" },
-    { label: "Average order value", value: displayMoney(report.average), icon: ReceiptText, href: "/work-orders?status=completed" },
-    { label: "Outstanding payments", value: displayMoney(report.outstanding), icon: Clock3, href: "/work-orders" },
-    { label: "Warranties expiring in 30 days", value: report.expiring, icon: BadgeCheck, href: "/warranties?state=active" },
+    { label: copy.revenue, value: displayMoney(report.revenue), icon: CircleDollarSign, href: "/work-orders" },
+    { label: copy.completed, value: report.completed, icon: CheckCircle2, href: "/work-orders?status=completed" },
+    { label: copy.upcoming, value: report.upcoming, icon: Calendar, href: "/calendar" },
+    { label: copy.activeCustomers, value: report.active_customers, icon: UsersRound, href: "/customers" },
+    { label: copy.average, value: displayMoney(report.average), icon: ReceiptText, href: "/work-orders?status=completed" },
+    { label: copy.outstanding, value: displayMoney(report.outstanding), icon: Clock3, href: "/work-orders" },
+    { label: copy.expiring, value: report.expiring, icon: BadgeCheck, href: "/warranties?state=active" },
   ]
   const sections = { quote: "quotes", "work-order": "work-orders", warranty: "warranties" }
   const time = new Intl.DateTimeFormat(studio.locale, { hour: "2-digit", minute: "2-digit", timeZone: studio.timezone })
   const activeCurrencies = [...new Set([studio.currency, currency, ...report.currencies])]
 
   return <>
-    <Heading title="Overview" description="Revenue, workshop activity and today’s schedule."
-      action={role !== "detailer" && <Button asChild><Link href={`${base}/calendar/new`}><Plus />New appointment</Link></Button>} />
+    <Heading title={copy.overview} description={copy.overviewDescription}
+      action={role !== "detailer" && <Button asChild><Link href={`${base}/calendar/new`}><Plus />{copy.newAppointment}</Link></Button>} />
     <form className="mb-5 flex flex-wrap items-end gap-2">
-      <label className="field">From<input className="control" type="date" name="from" defaultValue={from} required /></label>
-      <label className="field">To<input className="control" type="date" name="to" defaultValue={to} required /></label>
-      {activeCurrencies.length > 1 && <label className="field">Currency<select name="currency" defaultValue={currency} className="control">
+      <label className="field">{copy.from}<input className="control" type="date" name="from" defaultValue={from} required /></label>
+      <label className="field">{copy.to}<input className="control" type="date" name="to" defaultValue={to} required /></label>
+      {activeCurrencies.length > 1 && <label className="field">{copy.currency}<select name="currency" defaultValue={currency} className="control">
         {activeCurrencies.map((item) => <option key={item} value={item}>{item}</option>)}
       </select></label>}
-      <Button className="h-10" variant="outline">Apply range</Button>
-      <Button className="h-10" asChild variant="ghost"><Link href={base}>This month</Link></Button>
+      <Button className="h-10" variant="outline">{copy.apply}</Button>
+      <Button className="h-10" asChild variant="ghost"><Link href={base}>{copy.month}</Link></Button>
     </form>
     {(search.from || search.to) && !days.success && <p className="error mb-4" role="alert">Choose a valid date range of up to 367 days.</p>}
     <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -77,10 +79,10 @@ export default async function Overview({ params, searchParams }: {
       </Link>)}
     </div>
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(300px,1fr)]">
-      <Section title="Revenue over time">
+      <Section title={copy.revenueTrend}>
         <RevenueChart values={report.trend} locale={studio.locale} currency={currency} monthly={report.granularity === "month"} />
       </Section>
-      <Section title="Today's appointments">
+      <Section title={copy.today}>
         {report.appointments.length ? <ul className="divide-y divide-border">{report.appointments.map((appointment) => <li key={appointment.id}>
           <Link className="flex items-start gap-3 py-3 text-sm hover:text-primary" href={`${base}/calendar/${appointment.id}`}>
             <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">{time.format(new Date(appointment.starts_at))}</span>
@@ -90,13 +92,13 @@ export default async function Overview({ params, searchParams }: {
           </Link>
         </li>)}</ul> : <Empty>No appointments scheduled today.</Empty>}
       </Section>
-      <Section title="Most popular services">
+      <Section title={copy.popular}>
         {report.popular.length ? <ul className="space-y-4">{report.popular.map((item) => <li className="space-y-1.5" key={item.label}>
           <div className="flex justify-between gap-2 text-sm"><span>{item.label}</span><span className="text-muted-foreground">{item.jobs}</span></div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/75" style={{ width: `${100 * item.jobs / report.popular[0].jobs}%` }} /></div>
         </li>)}</ul> : <Empty>No services on completed work orders in this range.</Empty>}
       </Section>
-      <Section title="Recent activity">
+      <Section title={copy.activity}>
         {report.activity.length ? <ul className="divide-y divide-border">{report.activity.map((item) => <li key={item.id}>
           <Link href={`${base}/${sections[item.kind]}/${item.id}`} className="flex items-start gap-2 py-3 text-sm hover:text-primary">
             <ArrowDownRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span>{item.title}
@@ -104,7 +106,7 @@ export default async function Overview({ params, searchParams }: {
           </Link>
         </li>)}</ul> : <Empty>No recent activity in this range.</Empty>}
       </Section>
-      <Section title="Expiring warranties">
+      <Section title={copy.expiringWarranties}>
         {report.warranties.length ? <ul className="divide-y divide-border text-sm">{report.warranties.map((warranty) => <li key={warranty.id} className="py-2">
           <Link className="font-medium hover:text-primary hover:underline" href={`${base}/warranties/${warranty.id}`}>W-{warranty.number} · {warranty.product}</Link>
           <p className="text-xs text-muted-foreground">{warranty.customer} · Expires {warranty.expires_on}</p>

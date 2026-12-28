@@ -45,13 +45,14 @@ export default async function Appointment({ params, searchParams }: {
       </div></>
   }
 
-  const [customers, vehicles, staff, services] = await Promise.all([
+  const [customers, vehicles, staff, locations, services] = await Promise.all([
     db.from("customers").select("id, full_name, archived_at").eq("studio_id", studio.id).order("full_name"),
     db.from("vehicles").select("id, customer_id, make, model, plate").eq("studio_id", studio.id).order("make").order("model"),
     db.from("memberships").select("user_id, display_name").eq("studio_id", studio.id).order("display_name"),
+    db.from("locations").select("id, name").eq("studio_id", studio.id).order("name"),
     db.from("services").select("id, name, duration_minutes, price_minor, archived_at").eq("studio_id", studio.id).order("name"),
   ])
-  const error = customers.error || vehicles.error || staff.error || services.error
+  const error = customers.error || vehicles.error || staff.error || locations.error || services.error
   if (error) throw new Error("Unable to load scheduling options", { cause: error })
 
   const selected: string[] = existing?.appointment_services.map(({ service_id }: { service_id: string }) => service_id) ?? []
@@ -60,7 +61,7 @@ export default async function Appointment({ params, searchParams }: {
   const start = localDateTime(existing ? new Date(existing.starts_at) : new Date(), studio.timezone)
   const requestedDate = z.iso.date().safeParse((await searchParams).date)
   const record: AppointmentFormData | undefined = existing ? {
-    customer_id: existing.customer_id, vehicle_id: existing.vehicle_id, employee_id: existing.employee_id,
+    customer_id: existing.customer_id, vehicle_id: existing.vehicle_id, employee_id: existing.employee_id, location_id: existing.location_id,
     date: start.slice(0, 10), time: start.slice(11), status: existing.status, price_minor: existing.price_minor,
     duration: Math.round((Date.parse(existing.ends_at) - Date.parse(existing.starts_at)) / 60000),
     notes: existing.notes, services: selected,
@@ -73,7 +74,7 @@ export default async function Appointment({ params, searchParams }: {
         : !activeServices.length ?
           <Link className="text-sm text-primary hover:underline" href={`/${slug}/services/new`}>Create a service first</Link>
           : <AppointmentForm action={saveAppointment.bind(null, slug, isNew ? null : id)} customers={activeCustomers}
-            vehicles={vehicles.data} staff={staff.data ?? []} services={activeServices} currency={studio.currency}
+            vehicles={vehicles.data} staff={staff.data ?? []} locations={locations.data ?? []} services={activeServices} currency={studio.currency}
             record={record} initialDate={requestedDate.success ? requestedDate.data : start.slice(0, 10)} />}
     </div></>
 }

@@ -16,8 +16,9 @@ pdfmake.addFonts({ Roboto: roboto })
 pdfmake.setUrlAccessPolicy(() => false)
 pdfmake.setLocalAccessPolicy((path) => Object.values(roboto).includes(path))
 
-export function studioHeader(studio: DocumentStudio, title: string, number: string): Content {
+export function studioHeader(studio: DocumentStudio, title: string, number: string, logo?: string): Content {
   return [
+    ...(logo ? [{ image: logo, fit: [115, 48] as [number, number], margin: [0, 0, 0, 8] as [number, number, number, number] }] : []),
     { text: studio.name, fontSize: 13, bold: true, color: studio.brand_color },
     { text: [studio.address, studio.email, studio.phone].filter(Boolean).join(" · "), fontSize: 9, color: "#536174", margin: [0, 3, 0, 18] },
     { text: title, fontSize: 25, bold: true },
@@ -42,7 +43,7 @@ export async function pdfResponse(content: Content, fileName: string) {
   })
 }
 
-export function quotationPdf(document: QuoteDocument, order?: { number: number; paid_minor: number; status: string }): Content {
+export function quotationPdf(document: QuoteDocument, order?: { number: number; paid_minor: number; status: string }, logo?: string): Content {
   const { recipient, currency, totals, studio, items, terms } = document
   const totalRows: [string, string][] = [
     ["Subtotal", money(totals.subtotal, currency)],
@@ -55,7 +56,7 @@ export function quotationPdf(document: QuoteDocument, order?: { number: number; 
     totalRows.push(["Paid", money(order.paid_minor, currency)], ["Balance", money(totals.total - order.paid_minor, currency)])
   }
   return [
-    studioHeader(studio, order ? "Work order" : "Quotation", order ? `WO-${order.number} · Quote Q-${document.number}` : `Q-${document.number}`),
+    studioHeader(studio, order ? "Work order" : "Quotation", order ? `WO-${order.number} · Quote Q-${document.number}` : `Q-${document.number}`, logo),
     { text: [recipient.customer, recipient.email, recipient.phone].filter(Boolean).join(" · "), bold: true },
     { text: [recipient.make, recipient.model, recipient.plate, recipient.vin].filter(Boolean).join(" · "), margin: [0, 4, 0, 4] },
     { text: statusLabel(order?.status ?? document.status), color: "#536174", margin: [0, 0, 0, 14] },

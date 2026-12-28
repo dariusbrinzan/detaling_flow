@@ -4,7 +4,7 @@ import { useActionState } from "react"
 import { Button } from "@/components/ui/button"
 import { authenticate, exploreDemo, setupStudio } from "./actions"
 
-export function SignInForm({ next }: { next?: string }) {
+export function SignInForm({ next, demo }: { next?: string; demo?: boolean }) {
   const [state, action, pending] = useActionState(authenticate, {})
 
   return <form action={action} className="space-y-4">
@@ -14,7 +14,7 @@ export function SignInForm({ next }: { next?: string }) {
     {state.error && <p className="error" role="alert">{state.error}</p>}
     {state.notice && <p className="text-sm text-muted-foreground" role="status">{state.notice}</p>}
     <Button className="w-full" name="intent" value="login" disabled={pending}>Sign in</Button>
-    <Button className="w-full" name="intent" value="register" variant="outline" disabled={pending}>Create account</Button>
+    {!demo && <Button className="w-full" name="intent" value="register" variant="outline" disabled={pending}>Create account</Button>}
   </form>
 }
 

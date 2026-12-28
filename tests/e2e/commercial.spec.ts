@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-test("studio creates a customer, appointment and paid work order", async ({ page, browser }) => {
+test("studio runs a detailing job from booking through certificates and customer data deletion", async ({ page, browser }) => {
   const marker = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
   const slug = `test-${marker}`
   const studio = "North Lane Detailing"
@@ -108,4 +108,76 @@ test("studio creates a customer, appointment and paid work order", async ({ page
   await expect(verifier.getByText("Active", { exact: true })).toBeVisible()
   await expect(verifier.getByText("Jordan Archer")).toHaveCount(0)
   await verifier.close()
+
+  await page.getByRole("link", { name: "Inspections", exact: true }).click()
+  await page.getByRole("link", { name: "New inspection" }).click()
+  await page.getByRole("combobox", { name: "Vehicle", exact: true }).selectOption({ label: "Volvo V60 · TEST 123" })
+  await page.getByLabel("Odometer reading").fill("45000")
+  await page.getByLabel("Body panels").check()
+  await page.getByRole("button", { name: "Add mark" }).click()
+  await page.getByLabel("Damage description").fill("Small scuff")
+  await page.getByLabel("Customer name for signature").fill("Jordan Archer")
+  const signature = page.getByRole("img", { name: "Customer signature pad" })
+  await signature.scrollIntoViewIfNeeded()
+  const pad = (await signature.boundingBox())!
+  await page.mouse.move(pad.x + 30, pad.y + 35)
+  await page.mouse.down()
+  await page.mouse.move(pad.x + 95, pad.y + 58, { steps: 4 })
+  await page.mouse.up()
+  await page.getByRole("button", { name: "Save signed inspection" }).click()
+  await expect(page.getByRole("heading", { name: "Check-in inspection" })).toBeVisible()
+  const inspectionPDF = await page.request.get(`${page.url()}/pdf`)
+  expect(inspectionPDF.ok()).toBeTruthy()
+  expect((await inspectionPDF.body()).subarray(0, 5).toString()).toBe("%PDF-")
+
+  await page.getByRole("link", { name: "Customers", exact: true }).click()
+  await page.getByRole("link", { name: "Jordan Archer", exact: true }).click()
+  await page.getByRole("button", { name: "Create portal link" }).click()
+  const portalLink = await page.getByLabel("Secure portal link").inputValue()
+  const portal = await browser.newPage()
+  await portal.goto(new URL(portalLink, page.url()).toString())
+  await expect(portal.getByRole("heading", { name: "Jordan Archer" })).toBeVisible()
+  const certificate = await portal.getByRole("link", { name: /Download warranty/ }).getAttribute("href")
+  const portalPDF = await portal.request.get(new URL(certificate!, portal.url()).toString())
+  expect(portalPDF.ok()).toBeTruthy()
+
+  const exportLink = await page.getByRole("link", { name: "Export customer data" }).getAttribute("href")
+  const exported = await page.request.get(exportLink!)
+  expect(exported.ok()).toBeTruthy()
+  expect((await exported.json()).inspections).toHaveLength(1)
+
+  await page.getByRole("link", { name: "Settings", exact: true }).click()
+  await page.getByLabel("Accept online requests").check()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByText("Settings saved.")).toBeVisible()
+  const bookingPath = (await page.getByRole("link", { name: "Open booking page" }).getAttribute("href"))!
+  const booking = await browser.newPage()
+  await booking.goto(new URL(bookingPath, page.url()).toString())
+  await booking.getByRole("combobox", { name: "Service", exact: true }).selectOption({ index: 1 })
+  await booking.getByLabel("Full name").fill("Taylor Fields")
+  await booking.getByLabel("Email").fill(`driver-${marker}@example.com`)
+  await booking.getByLabel("Phone").fill("+40 370 000 321")
+  await booking.getByLabel("Vehicle manufacturer").fill("Audi")
+  await booking.getByLabel("Vehicle model").fill("A4")
+  await booking.getByLabel("Preferred date").fill(new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10))
+  await booking.getByLabel("Preferred time").fill("09:00")
+  await booking.getByRole("button", { name: "Request appointment" }).click()
+  await expect(booking.getByText("Your request was submitted. The studio will confirm availability.")).toBeVisible()
+  await booking.close()
+
+  await page.getByRole("link", { name: "Calendar", exact: true }).click()
+  await page.getByRole("link", { name: "Booking requests" }).click()
+  await page.getByRole("button", { name: "Confirm and schedule" }).click()
+  await expect(page.getByRole("heading", { name: "Taylor Fields" })).toBeVisible()
+
+  await page.getByRole("link", { name: "Customers", exact: true }).click()
+  await page.getByRole("link", { name: "Jordan Archer", exact: true }).click()
+  await page.getByText("Delete customer data", { exact: true }).click()
+  await page.getByLabel("Type DELETE to confirm").fill("DELETE")
+  await page.getByRole("button", { name: "Delete customer permanently" }).click()
+  await expect(page).toHaveURL(new RegExp(`/${slug}/customers$`))
+  await expect(page.getByRole("link", { name: "Jordan Archer", exact: true })).toHaveCount(0)
+  await portal.reload()
+  await expect(portal.getByRole("heading", { name: "Page unavailable" })).toBeVisible()
+  await portal.close()
 })

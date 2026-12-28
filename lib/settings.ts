@@ -28,4 +28,4 @@ export function readSchedule(values: FormData) {
   return schedule
 }
 
-export const currencies = ["EUR", "RON", "GBP", "USD", "CHF", "CAD", "AUD", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "BGN", "NZD", "AED", "JPY", "SGD"] as const
+export const currencies = ["EUR", "RON", "GBP", "USD", "CHF", "CAD", "AUD", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "BGN", "NZD", "AED", "SGD"] as const

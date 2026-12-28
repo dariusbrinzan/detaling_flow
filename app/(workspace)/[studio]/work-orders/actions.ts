@@ -35,3 +35,13 @@ export async function recordPayment(slug: string, id: string, requestId: string,
   revalidatePath(`/${slug}/work-orders/${id}`)
   return { notice: "Payment recorded." }
 }
+
+export async function assignLocation(slug: string, id: string, _: FormState, form: FormData): Promise<FormState> {
+  const { db, role, studio } = await requireStudio(slug)
+  const parsed = optionalId.safeParse(form.get("location"))
+  if (role === "detailer" || !identifier.safeParse(id).success || !parsed.success) return { error: "Choose an available work order location." }
+  const { data, error } = await db.rpc("assign_work_location", { target_studio: studio.id, target_order: id, next_location: parsed.data })
+  if (error || !data) return { error: "Unable to update the work order location." }
+  revalidatePath(`/${slug}/work-orders/${id}`)
+  return { notice: "Location updated." }
+}

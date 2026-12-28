@@ -1,3 +1,4 @@
+import { studioLogo } from "@/lib/documents/images"
 import { notFound } from "next/navigation"
 import { pdfResponse, quotationPdf } from "@/lib/documents/pdf"
 import { getQuote } from "@/lib/documents/quote-data"
@@ -14,5 +15,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ studio: st
   if (!data) notFound()
 
   const { document } = await getQuote(slug, data.quote_id)
-  return pdfResponse(quotationPdf(document, data), `work-order-WO-${data.number}.pdf`)
+  const logo = await studioLogo(db, studio.id, document.studio.logo_path)
+  return pdfResponse(quotationPdf(document, data, logo), `work-order-WO-${data.number}.pdf`)
 }

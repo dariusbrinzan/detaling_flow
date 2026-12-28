@@ -4,12 +4,13 @@ import { z } from "zod"
 import { Button } from "@/components/ui/button"
 import { Heading } from "@/components/records"
 import { calendarRange, dayBoundary, localDateTime, type CalendarView } from "@/lib/calendar"
+import { identifier } from "@/lib/forms"
 import { requireStudio } from "@/lib/workspace"
 import { CalendarGrid, type CalendarEntry } from "./calendar-grid"
 
 export default async function Calendar({ params, searchParams }: {
   params: Promise<{ studio: string }>
-  searchParams: Promise<{ date?: string; view?: string }>
+  searchParams: Promise<{ date?: string; view?: string; location?: string }>
 }) {
   const { studio: slug } = await params
   const { studio, db, role } = await requireStudio(slug)
@@ -21,11 +22,15 @@ export default async function Calendar({ params, searchParams }: {
   const range = calendarRange(date, view)
   const dateFormat = new Intl.DateTimeFormat(studio.locale, { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" })
   const titleFormat = new Intl.DateTimeFormat(studio.locale, { month: "long", year: "numeric", timeZone: "UTC" })
-  const calendarUrl = (day: string, mode = view) => `/${slug}/calendar?view=${mode}&date=${day}`
-  const { data, error } = await db.from("appointments").select("id, starts_at, status, vehicles(make, model, customers(full_name))")
+  const location = identifier.safeParse(search.location)
+  const calendarUrl = (day: string, mode = view) => `/${slug}/calendar?view=${mode}&date=${day}${location.success ? `&location=${location.data}` : ""}`
+  let query = db.from("appointments").select("id, starts_at, status, vehicles(make, model, customers(full_name))")
     .eq("studio_id", studio.id).gte("starts_at", dayBoundary(range.days[0], studio.timezone).toISOString())
     .lt("starts_at", dayBoundary(range.end, studio.timezone).toISOString()).order("starts_at")
-  if (error) throw new Error("Unable to load appointments", { cause: error })
+  if (location.success) query = query.eq("location_id", location.data)
+  const [results, locations] = await Promise.all([query, db.from("locations").select("id, name").eq("studio_id", studio.id).order("name")])
+  if (results.error || locations.error) throw new Error("Unable to load appointments", { cause: results.error || locations.error })
+  const data = results.data ?? []
 
   const byDay = new Map<string, CalendarEntry[]>()
   for (const appointment of data) {
@@ -43,7 +48,7 @@ export default async function Calendar({ params, searchParams }: {
 
   return <>
     <Heading title="Calendar" description={studio.timezone}
-      action={role !== "detailer" && <Button asChild><Link href={`/${slug}/calendar/new?date=${date}`}><Plus />New appointment</Link></Button>} />
+      action={role !== "detailer" && <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={`/${slug}/booking-requests`}>Booking requests</Link></Button><Button asChild><Link href={`/${slug}/calendar/new?date=${date}`}><Plus />New appointment</Link></Button></div>} />
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="outline" size="icon"><Link aria-label="Previous period" href={calendarUrl(range.previous)}><ChevronLeft /></Link></Button>
@@ -57,6 +62,13 @@ export default async function Calendar({ params, searchParams }: {
         </Button>)}
       </nav>
     </div>
+    {!!locations.data?.length && <form className="mb-4 flex items-end gap-2">
+      <input type="hidden" name="date" value={date} /><input type="hidden" name="view" value={view} />
+      <label className="field">Location<select className="control" name="location" defaultValue={location.success ? location.data : ""}>
+        <option value="">All locations</option>{locations.data.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+      </select></label>
+      <Button variant="outline" className="h-10">Apply</Button>
+    </form>}
     <CalendarGrid slug={slug} selected={date} view={view} today={today} canEdit={role !== "detailer"}
       days={range.days.map((day) => ({ date: day, label: dateFormat.format(new Date(day)), entries: byDay.get(day) ?? [] }))} />
   </>

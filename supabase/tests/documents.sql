@@ -26,13 +26,13 @@ select set_config('detailflow.test_quote_token', (select public_token::text from
 select is((public.quote_totals(current_setting('detailflow.test_studio')::uuid, current_setting('detailflow.test_quote')::uuid)->>'total')::int,
   21420, 'Applies per-line discount and then VAT in minor units');
 
-set local role anon;
+set local role service_role;
 select is(public.get_public_quote(current_setting('detailflow.test_quote_token')::uuid), null::jsonb, 'Draft quotes are never public');
 
 set local role authenticated;
 select ok(public.publish_quote(current_setting('detailflow.test_studio')::uuid, current_setting('detailflow.test_quote')::uuid), 'Owner publishes approval link');
 
-set local role anon;
+set local role service_role;
 select is(public.get_public_quote(current_setting('detailflow.test_quote_token')::uuid) #>> '{recipient,email}', null::text, 'Public quote omits email');
 select ok(public.respond_to_quote(current_setting('detailflow.test_quote_token')::uuid, true), 'Approval link accepts a published quote');
 select ok(not public.respond_to_quote(current_setting('detailflow.test_quote_token')::uuid, false), 'A response cannot overwrite acceptance');
@@ -57,7 +57,7 @@ select public.issue_warranty(current_setting('detailflow.test_studio')::uuid, '{
 select is((select maintenance_on from public.warranties), '2030-02-28'::date, 'Maintenance uses calendar months');
 select is((select expires_on from public.warranties), '2031-01-31'::date, 'Expiry uses the warranty term');
 select set_config('detailflow.test_warranty_token', (select public_token::text from public.warranties), true);
-set local role anon;
+set local role service_role;
 select is(public.verify_warranty(current_setting('detailflow.test_warranty_token')::uuid)->>'recipient', null::text, 'Public warranty response omits customer identity');
 
 select * from finish();
