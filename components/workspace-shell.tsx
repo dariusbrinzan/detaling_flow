@@ -3,13 +3,18 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { ChevronDown, LayoutDashboard, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, X } from "lucide-react"
+import { CarFront, ChevronDown, LayoutDashboard, ListChecks, UsersRound, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, X } from "lucide-react"
 import { Brand } from "./brand"
 import { Button } from "./ui/button"
 import { signOut } from "@/app/(auth)/actions"
 import { cn } from "@/lib/utils"
 
-const navigation = [{ label: "Overview", path: "", icon: LayoutDashboard }]
+const navigation = [
+  { label: "Overview", path: "", icon: LayoutDashboard },
+  { label: "Customers", path: "/customers", icon: UsersRound },
+  { label: "Vehicles", path: "/vehicles", icon: CarFront },
+  { label: "Services", path: "/services", icon: ListChecks },
+]
 
 export function WorkspaceShell({ children, studio, workspaces, name, role }: {
   children: React.ReactNode

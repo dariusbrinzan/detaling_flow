@@ -50,3 +50,5 @@ Create a Supabase project, link it with `supabase link --project-ref <ref>`, the
 ## Verification
 
 Run `npm run typecheck` and `npm run build` with Node.js 22.
+
+Run `supabase test db` with the local stack running to verify onboarding, tenant isolation, role restrictions and the CRM audit trail.
