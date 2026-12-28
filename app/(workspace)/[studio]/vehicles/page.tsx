@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import Link from "next/link"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -8,6 +9,7 @@ export default async function Vehicles({ params, searchParams }: {
   params: Promise<{ studio: string }>
   searchParams: Promise<{ q?: string; by?: string; page?: string }>
 }) {
+  const t = await getTranslation()
   const { studio: slug } = await params
   const { studio, db, role } = await requireStudio(slug)
   const { q, by, page: pageParam } = await searchParams
@@ -23,28 +25,28 @@ export default async function Vehicles({ params, searchParams }: {
   if (error) throw new Error("Unable to load vehicles", { cause: error })
 
   return <>
-    <Heading title="Vehicles" description="Registered vehicles and their digital service histories."
-      action={role !== "detailer" && <Button asChild><Link href={`/${slug}/vehicles/new`}><Plus />Register vehicle</Link></Button>} />
+    <Heading title={t("Vehicles")} description={t("Registered vehicles and their digital service histories.")}
+      action={role !== "detailer" && <Button asChild><Link href={`/${slug}/vehicles/new`}><Plus />{t("Register vehicle")}</Link></Button>} />
     <form className="mb-4 flex flex-wrap items-end gap-2">
-      <label className="field min-w-48 flex-1 sm:flex-none">Search vehicles<input className="control" name="q" defaultValue={filter} maxLength={120} /></label>
-      <label className="field">Search by<select className="control" name="by" defaultValue={field}>
-        <option value="plate">Registration</option><option value="make">Manufacturer</option><option value="model">Model</option><option value="vin">VIN</option>
+      <label className="field min-w-48 flex-1 sm:flex-none">{t("Search vehicles")}<input className="control" name="q" defaultValue={filter} maxLength={120} /></label>
+      <label className="field">{t("Search by")}<select className="control" name="by" defaultValue={field}>
+        <option value="plate">{t("Registration")}</option><option value="make">{t("Manufacturer")}</option><option value="model">Model</option><option value="vin">VIN</option>
       </select></label>
-      <Button variant="outline" className="h-10">Apply</Button>
+      <Button variant="outline" className="h-10">{t("Apply")}</Button>
     </form>
     <div className="panel overflow-x-auto">
       <table className="data-table">
-        <thead><tr><th>Vehicle</th><th>Year</th><th>Registration</th><th>Customer</th></tr></thead>
+        <thead><tr><th>{t("Vehicle")}</th><th>{t("Year")}</th><th>{t("Registration")}</th><th>{t("Customer")}</th></tr></thead>
         <tbody>
           {data.slice(0, pageSize).map((vehicle) => {
             const owner = vehicle.customers as unknown as { full_name: string } | null
             return <tr key={vehicle.id}>
               <td><Link className="font-medium hover:text-primary hover:underline" href={`/${slug}/vehicles/${vehicle.id}`}>{vehicle.make} {vehicle.model}</Link></td>
               <td>{vehicle.model_year ?? "—"}</td><td>{vehicle.plate ?? "—"}</td>
-              <td><Link className="hover:underline" href={`/${slug}/customers/${vehicle.customer_id}`}>{owner?.full_name ?? "Customer profile"}</Link></td>
+              <td><Link className="hover:underline" href={`/${slug}/customers/${vehicle.customer_id}`}>{owner?.full_name ?? t("Customer profile")}</Link></td>
             </tr>
           })}
-          {!data.length && <tr><td colSpan={4}><Empty>No vehicles match this view.</Empty></td></tr>}
+          {!data.length && <tr><td colSpan={4}><Empty>{t("No vehicles match this view.")}</Empty></td></tr>}
         </tbody>
       </table>
     </div>

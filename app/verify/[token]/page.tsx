@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { BadgeCheck } from "lucide-react"
@@ -10,6 +11,7 @@ import { identifier } from "@/lib/forms"
 export const metadata: Metadata = { title: "Verify a warranty", referrer: "no-referrer", robots: "noindex, nofollow" }
 
 export default async function VerifyWarranty({ params }: { params: Promise<{ token: string }> }) {
+  const t = await getTranslation()
   const { token } = await params
   if (!identifier.safeParse(token).success || !(await allowRequest("warranty-view", 120, 60))) notFound()
   const { data, error } = await adminClient().rpc("verify_warranty", { link_token: token })
@@ -18,7 +20,7 @@ export default async function VerifyWarranty({ params }: { params: Promise<{ tok
 
   const details = {
     Vehicle: [data.vehicle.make, data.vehicle.model].filter(Boolean).join(" "),
-    Coverage: warrantyTypes[data.type as WarrantyType],
+    Coverage: t(warrantyTypes[data.type as WarrantyType]),
     Product: `${data.manufacturer} · ${data.product}`,
     Installed: data.installed_on,
     Expires: data.expires_on,
@@ -27,13 +29,13 @@ export default async function VerifyWarranty({ params }: { params: Promise<{ tok
   return <main className="mx-auto max-w-xl px-4 py-8 sm:py-12">
     <div className="panel p-5 sm:p-7">
       <p className="text-sm font-semibold text-primary">{data.studio}</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Warranty W-{data.number}</h1>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight">{t("Warranty W-")}{data.number}</h1>
       <p className="my-4 inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm font-medium">
         {data.status === "active" && <BadgeCheck className="size-4 text-emerald-600 dark:text-emerald-300" />}
-        {statusLabel(data.status)}
+        {t(statusLabel(data.status))}
       </p>
       <dl className="grid grid-cols-2 gap-4 text-sm">
-        {Object.entries(details).map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd>{value || "—"}</dd></div>)}
+        {Object.entries(details).map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{t(label)}</dt><dd>{value || "—"}</dd></div>)}
       </dl>
     </div>
   </main>

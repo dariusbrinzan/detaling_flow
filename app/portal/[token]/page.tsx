@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -22,6 +23,7 @@ type Portal = {
 }
 
 export default async function PortalPage({ params }: { params: Promise<{ token: string }> }) {
+  const t = await getTranslation()
   const { token } = await params
   if (!identifier.safeParse(token).success || !(await allowRequest("portal-view", 180, 60))) notFound()
   const { data, error } = await adminClient().rpc("get_customer_portal", { link_token: token })
@@ -35,48 +37,48 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-sm font-semibold text-primary">{portal.studio}</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">{portal.customer}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Your vehicles, appointments and service records.</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t("Your vehicles, appointments and service records.")}</p>
       </div>
-      {portal.booking && <Button asChild><Link href={`/book/${portal.slug}`}>Request an appointment</Link></Button>}
+      {portal.booking && <Button asChild><Link href={`/book/${portal.slug}`}>{t("Request an appointment")}</Link></Button>}
     </div>
     <div className="grid items-start gap-4 sm:grid-cols-2">
-      <Section title="Appointments">
+      <Section title={t("Appointments")}>
         {portal.appointments.length ? <ul className="space-y-3 text-sm">{portal.appointments.map((entry, index) => <li key={index}>
-          <div className="font-medium">{entry.vehicle} · {statusLabel(entry.status)}</div>
+          <div className="font-medium">{entry.vehicle} · {t(statusLabel(entry.status))}</div>
           <div>{dates(entry.starts_at)} – {dates(entry.ends_at)}</div>
           <div className="text-muted-foreground">{entry.services}</div>
-        </li>)}</ul> : <Empty>No upcoming appointments.</Empty>}
+        </li>)}</ul> : <Empty>{t("No upcoming appointments.")}</Empty>}
       </Section>
-      <Section title="Quotations to review">
+      <Section title={t("Quotations to review")}>
         {portal.quotes.length ? <ul className="space-y-3 text-sm">{portal.quotes.map((quote) => <li key={quote.number}>
-          <Link className="font-medium text-primary hover:underline" href={`/approve/${quote.public_token}`}>Review Q-{quote.number}</Link>
+          <Link className="font-medium text-primary hover:underline" href={`/approve/${quote.public_token}`}>{t("Review Q-")}{quote.number}</Link>
           <span className="ml-2">{money(quote.total, quote.currency, portal.locale)}</span>
-        </li>)}</ul> : <Empty>No quotations awaiting approval.</Empty>}
+        </li>)}</ul> : <Empty>{t("No quotations awaiting approval.")}</Empty>}
       </Section>
-      <Section title="Service history and payments">
+      <Section title={t("Service history and payments")}>
         {portal.work_orders.length ? <ul className="divide-y divide-border text-sm">{portal.work_orders.map((order) => <li className="space-y-1 py-2" key={order.number}>
-          <p className="font-medium">WO-{order.number} · {order.vehicle} · {statusLabel(order.status)}</p>
+          <p className="font-medium">WO-{order.number} · {order.vehicle} · {t(statusLabel(order.status))}</p>
           <p>{order.services}</p>
           {order.completed_at && <p className="text-muted-foreground">{dates(order.completed_at)}</p>}
-          <p>Paid {money(order.paid_minor, order.currency, portal.locale)} · Due {money(order.total_minor - order.paid_minor, order.currency, portal.locale)}</p>
-        </li>)}</ul> : <Empty>No work orders available.</Empty>}
+          <p>{t("Paid")}{" "}{money(order.paid_minor, order.currency, portal.locale)}{" "}{t("· Due")}{" "}{money(order.total_minor - order.paid_minor, order.currency, portal.locale)}</p>
+        </li>)}</ul> : <Empty>{t("No work orders available.")}</Empty>}
       </Section>
-      <Section title="Certificates and maintenance">
+      <Section title={t("Certificates and maintenance")}>
         {portal.warranties.length ? <ul className="divide-y divide-border text-sm">{portal.warranties.map((entry) => <li className="space-y-1 py-2" key={entry.id}>
-          <a className="font-medium text-primary hover:underline" href={`${base}/certificate/${entry.id}`}>Download warranty W-{entry.number}</a>
-          <p>{entry.vehicle} · {warrantyTypes[entry.type]} · {entry.revoked_at ? "Revoked" : `Expires ${entry.expires_on}`}</p>
-          {entry.maintenance_on && <p>Recommended maintenance {entry.maintenance_on}</p>}
+          <a className="font-medium text-primary hover:underline" href={`${base}/certificate/${entry.id}`}>{t("Download warranty W-")}{entry.number}</a>
+          <p>{entry.vehicle} · {t(warrantyTypes[entry.type])} · {entry.revoked_at ? t("Revoked") : t("Expires {0}", entry.expires_on)}</p>
+          {entry.maintenance_on && <p>{t("Recommended maintenance")}{" "}{entry.maintenance_on}</p>}
           {entry.maintenance_requirements && <p className="whitespace-pre-wrap text-muted-foreground">{entry.maintenance_requirements}</p>}
-        </li>)}</ul> : <Empty>No warranty certificates.</Empty>}
+        </li>)}</ul> : <Empty>{t("No warranty certificates.")}</Empty>}
         {!!portal.vehicles.length && <ul className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
-          {portal.vehicles.map((entry, index) => <li key={index}>{entry.vehicle} · Maintenance {entry.maintenance_on}</li>)}
+          {portal.vehicles.map((entry, index) => <li key={index}>{entry.vehicle}{" "}{t("· Maintenance")}{" "}{entry.maintenance_on}</li>)}
         </ul>}
       </Section>
-      <Section title="Before and after photos">
+      <Section title={t("Before and after photos")}>
         {portal.photos.length ? <ul className="space-y-3 text-sm">{portal.photos.map((entry) => <li key={entry.id}>
           <a className="text-primary hover:underline" target="_blank" rel="noreferrer" href={`${base}/photo/${entry.id}`}>{entry.file_name}</a>
-          <p className="text-muted-foreground">{entry.stage === "check-in" ? "Before" : "After"} · {entry.vehicle} · {dates(entry.created_at)}</p>
-        </li>)}</ul> : <Empty>No inspection photos have been shared.</Empty>}
+          <p className="text-muted-foreground">{entry.stage === "check-in" ? t("Before") : t("After")} · {entry.vehicle} · {dates(entry.created_at)}</p>
+        </li>)}</ul> : <Empty>{t("No inspection photos have been shared.")}</Empty>}
       </Section>
     </div>
   </main>

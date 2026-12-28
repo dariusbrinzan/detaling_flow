@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import { notFound } from "next/navigation"
 import { Check } from "lucide-react"
 import { Heading, Section } from "@/components/records"
@@ -12,6 +13,7 @@ export default async function Billing({ params, searchParams }: {
   params: Promise<{ studio: string }>
   searchParams: Promise<{ checkout?: string }>
 }) {
+  const t = await getTranslation()
   const { studio: slug } = await params
   const { role, studio, db } = await requireStudio(slug)
   if (role !== "owner" && role !== "manager") notFound()
@@ -28,31 +30,31 @@ export default async function Billing({ params, searchParams }: {
   const stripeManages = billing.stripe_subscription_id && !["canceled", "incomplete_expired"].includes(billing.status)
 
   return <>
-    <Heading title="Billing" description="Your studio plan and subscription." />
-    {checkout === "success" && <p role="status" className="mb-4 text-sm text-muted-foreground">Checkout completed. Plan access updates when Stripe confirms the subscription.</p>}
+    <Heading title={t("Billing")} description={t("Your studio plan and subscription.")} />
+    {checkout === "success" && <p role="status" className="mb-4 text-sm text-muted-foreground">{t("Checkout completed. Plan access updates when Stripe confirms the subscription.")}</p>}
     <div className="mb-4">
-      <Section title={localTrial ? "14-day free trial" : access.plan ? `${plans[access.plan].title} plan` : "Studio subscription"}>
+      <Section title={localTrial ? t("14-day free trial") : access.plan ? `${plans[access.plan].title} plan` : "Studio subscription"}>
         <p className="text-sm text-muted-foreground">
-          {localTrial ? `Trial ends ${dateTime(billing.trial_ends_at, studio.timezone, studio.locale)}.`
-            : !billing.stripe_subscription_id ? "The studio’s free trial has ended."
-              : `Subscription status: ${statusLabel(billing.status)}.`}
+          {localTrial ? t("Trial ends {0}.", dateTime(billing.trial_ends_at, studio.timezone, studio.locale))
+            : !billing.stripe_subscription_id ? t("The studio’s free trial has ended.")
+              : t("Subscription status: {0}.", t(statusLabel(billing.status)))}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {role === "owner" && configured && billing.stripe_customer_id && <RecordForm compact action={manageBilling.bind(null, slug)} label="Manage in Stripe" />}
-          {role === "owner" && configured && billing.checkout_nonce && !stripeManages && <RecordForm compact action={expireCheckout.bind(null, slug)} label="Cancel pending checkout" />}
+          {role === "owner" && configured && billing.stripe_customer_id && <RecordForm compact action={manageBilling.bind(null, slug)} label={t("Manage in Stripe")} />}
+          {role === "owner" && configured && billing.checkout_nonce && !stripeManages && <RecordForm compact action={expireCheckout.bind(null, slug)} label={t("Cancel pending checkout")} />}
         </div>
       </Section>
     </div>
-    {!configured && <p className="mb-4 text-sm text-muted-foreground">Checkout is unavailable in this environment.</p>}
+    {!configured && <p className="mb-4 text-sm text-muted-foreground">{t("Checkout is unavailable in this environment.")}</p>}
     <div className="grid items-start gap-4 md:grid-cols-3">
       {(Object.entries(plans) as [Plan, typeof plans[Plan]][]).map(([tier, plan]) => <Section key={tier} title={plan.title}>
-        <p className="mb-3 text-2xl font-semibold">€{plan.price}<span className="text-sm font-normal text-muted-foreground"> / month</span></p>
-        <p className="mb-3 text-sm font-medium">{plan.employees}</p>
+        <p className="mb-3 text-2xl font-semibold">€{plan.price}<span className="text-sm font-normal text-muted-foreground">{" "}{t("/ month")}</span></p>
+        <p className="mb-3 text-sm font-medium">{t(plan.employees)}</p>
         <ul className="mb-4 space-y-2 text-sm text-muted-foreground">
-          {tier !== "starter" && <li className="flex items-center gap-2"><Check className="size-4 shrink-0 text-primary" />{tier === "business" ? "Everything in Professional" : "Everything in Starter"}</li>}
-          {plan.features.map((feature) => <li className="flex items-center gap-2" key={feature}><Check className="size-4 shrink-0 text-primary" />{feature}</li>)}
+          {tier !== "starter" && <li className="flex items-center gap-2"><Check className="size-4 shrink-0 text-primary" />{tier === "business" ? t("Everything in Professional") : t("Everything in Starter")}</li>}
+          {plan.features.map((feature) => <li className="flex items-center gap-2" key={feature}><Check className="size-4 shrink-0 text-primary" />{t(feature)}</li>)}
         </ul>
-        {role === "owner" && configured && !stripeManages && <RecordForm action={beginCheckout.bind(null, slug, tier)} label={`Choose ${plan.title}`} />}
+        {role === "owner" && configured && !stripeManages && <RecordForm action={beginCheckout.bind(null, slug, tier)} label={t("Choose {0}", plan.title)} />}
       </Section>)}
     </div>
   </>

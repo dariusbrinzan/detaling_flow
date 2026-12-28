@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
@@ -29,17 +30,18 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-4 text-sm text-muted-foreground">{children}</p>
 }
 
-export function Paging({ page, hasNext, query }: { page: number; hasNext: boolean; query: URLSearchParams }) {
+export async function Paging({ page, hasNext, query }: { page: number; hasNext: boolean; query: URLSearchParams }) {
+  const t = await getTranslation()
   function href(next: number) {
     const params = new URLSearchParams(query)
     params.set("page", String(next))
     return `?${params}`
   }
   if (page === 1 && !hasNext) return null
-  return <nav className="mt-3 flex items-center justify-end gap-3 text-sm" aria-label="Pagination">
-    {page > 1 && <Button asChild variant="outline" size="icon"><Link aria-label="Previous page" href={href(page - 1)}><ChevronLeft /></Link></Button>}
-    <span>Page {page}</span>
-    {hasNext && <Button asChild variant="outline" size="icon"><Link aria-label="Next page" href={href(page + 1)}><ChevronRight /></Link></Button>}
+  return <nav className="mt-3 flex items-center justify-end gap-3 text-sm" aria-label={t("Pagination")}>
+    {page > 1 && <Button asChild variant="outline" size="icon"><Link aria-label={t("Previous page")} href={href(page - 1)}><ChevronLeft /></Link></Button>}
+    <span>{t("Page")}{" "}{page}</span>
+    {hasNext && <Button asChild variant="outline" size="icon"><Link aria-label={t("Next page")} href={href(page + 1)}><ChevronRight /></Link></Button>}
   </nav>
 }
 

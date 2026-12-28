@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import QRCode from "qrcode"
@@ -17,6 +18,7 @@ export default async function WarrantyPage({ params, searchParams }: {
   params: Promise<{ studio: string; id: string }>
   searchParams: Promise<{ vehicle?: string }>
 }) {
+  const t = await getTranslation()
   const { studio: slug, id } = await params
   const { studio, db, role } = await requireStudio(slug)
   const back = { href: `/${slug}/warranties`, label: "Warranties" }
@@ -35,11 +37,11 @@ export default async function WarrantyPage({ params, searchParams }: {
     if (error) throw new Error("Unable to load warranty form", { cause: error })
     const owners = new Set(customers.data?.map((customer) => customer.id))
     const eligible = vehicles.data?.filter((entry) => owners.has(entry.customer_id)) ?? []
-    return <><Heading title="Issue warranty" back={back} />
+    return <><Heading title={t("Issue warranty")} back={back} />
       <div className="panel max-w-3xl p-5">
         {eligible.length ? <WarrantyForm action={issueWarranty.bind(null, slug)} customers={customers.data ?? []} vehicles={eligible}
           staff={staff.data?.map((employee) => employee.display_name) ?? []} terms={settings.data?.warranty_terms ?? ""} today={today} vehicleId={vehicle} />
-          : <Link className="text-sm text-primary hover:underline" href={`/${slug}/vehicles/new`}>Register a vehicle for an active customer first</Link>}
+          : <Link className="text-sm text-primary hover:underline" href={`/${slug}/vehicles/new`}>{t("Register a vehicle for an active customer first")}</Link>}
       </div>
     </>
   }
@@ -54,34 +56,34 @@ export default async function WarrantyPage({ params, searchParams }: {
   const qr = process.env.APP_URL ? await QRCode.toDataURL(publicLink, { margin: 1, width: 144 }) : null
   const rows = {
     Customer: warranty.recipient.customer, Vehicle: [warranty.recipient.make, warranty.recipient.model, warranty.recipient.plate].filter(Boolean).join(" · "),
-    Type: warrantyTypes[warranty.type], Manufacturer: warranty.manufacturer, Product: warranty.product,
+    Type: t(warrantyTypes[warranty.type]), Manufacturer: warranty.manufacturer, Product: warranty.product,
     "Batch or serial number": warranty.batch, "Installation date": warranty.installed_on, Expiration: warranty.expires_on,
     "Recommended maintenance": warranty.maintenance_on, Installer: warranty.installer,
   }
 
   return <>
-    <Heading title={`Warranty W-${warranty.number}`} description={statusLabel(warrantyStatus(warranty, today))} back={back}
-      action={<Button asChild variant="outline"><a href={`/${slug}/warranties/${id}/pdf`}><Download />Download certificate</a></Button>} />
+    <Heading title={t("Warranty W-{0}", warranty.number)} description={t(statusLabel(warrantyStatus(warranty, today)))} back={back}
+      action={<Button asChild variant="outline"><a href={`/${slug}/warranties/${id}/pdf`}><Download />{t("Download certificate")}</a></Button>} />
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-      <Section title="Coverage details">
+      <Section title={t("Coverage details")}>
         <dl className="grid grid-cols-2 gap-4 text-sm">
-          {Object.entries(rows).map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-medium">{value || "—"}</dd></div>)}
+          {Object.entries(rows).map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{t(label)}</dt><dd className="font-medium">{value || "—"}</dd></div>)}
         </dl>
         <dl className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
-          <div><dt className="font-medium">Protected panels</dt><dd className="whitespace-pre-wrap">{warranty.panels}</dd></div>
-          <div><dt className="font-medium">Warranty terms</dt><dd className="whitespace-pre-wrap">{warranty.terms || "—"}</dd></div>
-          <div><dt className="font-medium">Maintenance requirements</dt><dd className="whitespace-pre-wrap">{warranty.maintenance_requirements || "—"}</dd></div>
+          <div><dt className="font-medium">{t("Protected panels")}</dt><dd className="whitespace-pre-wrap">{warranty.panels}</dd></div>
+          <div><dt className="font-medium">{t("Warranty terms")}</dt><dd className="whitespace-pre-wrap">{warranty.terms || "—"}</dd></div>
+          <div><dt className="font-medium">{t("Maintenance requirements")}</dt><dd className="whitespace-pre-wrap">{warranty.maintenance_requirements || "—"}</dd></div>
         </dl>
       </Section>
       <div className="space-y-4">
-        <Section title="Certificate verification">
-          {qr && <img className="mb-3 rounded-lg border border-border bg-white" src={qr} alt="QR code for public warranty verification" width={144} height={144} />}
-          <label className="field">Public verification link<input className="control" readOnly value={publicLink} /></label>
-          <Link className="mt-3 inline-flex items-center gap-2 text-sm text-primary hover:underline" target="_blank" rel="noreferrer" href={path}>Open verification <ExternalLink className="size-3.5" /></Link>
+        <Section title={t("Certificate verification")}>
+          {qr && <img className="mb-3 rounded-lg border border-border bg-white" src={qr} alt={t("QR code for public warranty verification")} width={144} height={144} />}
+          <label className="field">{t("Public verification link")}<input className="control" readOnly value={publicLink} /></label>
+          <Link className="mt-3 inline-flex items-center gap-2 text-sm text-primary hover:underline" target="_blank" rel="noreferrer" href={path}>{t("Open verification")}{" "}<ExternalLink className="size-3.5" /></Link>
         </Section>
-        {!warranty.revoked_at && (role === "owner" || role === "manager") && <Section title="Revoke coverage">
-          <RecordForm danger action={revokeWarranty.bind(null, slug, id)} label="Revoke warranty">
-            <label className="flex items-start gap-2 text-sm"><input name="confirm" type="checkbox" className="mt-0.5" required />Confirm permanent revocation of this certificate.</label>
+        {!warranty.revoked_at && (role === "owner" || role === "manager") && <Section title={t("Revoke coverage")}>
+          <RecordForm danger action={revokeWarranty.bind(null, slug, id)} label={t("Revoke warranty")}>
+            <label className="flex items-start gap-2 text-sm"><input name="confirm" type="checkbox" className="mt-0.5" required />{t("Confirm permanent revocation of this certificate.")}</label>
           </RecordForm>
         </Section>}
       </div>

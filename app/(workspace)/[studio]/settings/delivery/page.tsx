@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import { notFound } from "next/navigation"
 import { Empty, Heading, Paging, pageSize, readPage } from "@/components/records"
 import { dateTime, statusLabel } from "@/lib/format"
@@ -8,6 +9,7 @@ export default async function Delivery({ params, searchParams }: {
   params: Promise<{ studio: string }>
   searchParams: Promise<{ page?: string }>
 }) {
+  const t = await getTranslation()
   const { studio: slug } = await params
   const { studio, role, db } = await requireStudio(slug)
   if (role !== "owner" && role !== "manager") notFound()
@@ -18,15 +20,15 @@ export default async function Delivery({ params, searchParams }: {
   if (error) throw new Error("Unable to load delivery history", { cause: error })
 
   return <>
-    <Heading title="Notification delivery" back={{ href: `/${slug}/settings`, label: "Settings" }} />
+    <Heading title={t("Notification delivery")} back={{ href: `/${slug}/settings`, label: "Settings" }} />
     <div className="panel overflow-x-auto"><table className="data-table">
-      <thead><tr><th>Notification</th><th>Channel</th><th>Status</th><th>Attempts</th><th>Queued</th><th>Delivered</th></tr></thead>
+      <thead><tr><th>{t("Notification")}</th><th>{t("Channel")}</th><th>{t("Status")}</th><th>{t("Attempts")}</th><th>{t("Queued")}</th><th>{t("Delivered")}</th></tr></thead>
       <tbody>{data.slice(0, pageSize).map((entry) => <tr key={entry.id}>
-        <td>{notificationEvents[entry.event as NotificationEvent]}</td><td>{statusLabel(entry.channel)}</td>
-        <td>{statusLabel(entry.status)}</td><td>{entry.attempts}</td><td>{dateTime(entry.created_at, studio.timezone, studio.locale)}</td>
+        <td>{t(notificationEvents[entry.event as NotificationEvent] ?? entry.event)}</td><td>{t(statusLabel(entry.channel))}</td>
+        <td>{t(statusLabel(entry.status))}</td><td>{entry.attempts}</td><td>{dateTime(entry.created_at, studio.timezone, studio.locale)}</td>
         <td>{entry.delivered_at ? dateTime(entry.delivered_at, studio.timezone, studio.locale) : "—"}</td>
       </tr>)}
-      {!data.length && <tr><td colSpan={6}><Empty>No notifications queued yet.</Empty></td></tr>}
+      {!data.length && <tr><td colSpan={6}><Empty>{t("No notifications queued yet.")}</Empty></td></tr>}
       </tbody>
     </table></div>
     <Paging page={page} hasNext={data.length > pageSize} query={new URLSearchParams()} />

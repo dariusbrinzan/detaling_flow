@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { z } from "zod"
@@ -18,6 +19,7 @@ export default async function Appointment({ params, searchParams }: {
   params: Promise<{ studio: string; id: string }>
   searchParams: Promise<{ date?: string }>
 }) {
+  const t = await getTranslation()
   const { studio: slug, id } = await params
   const { studio, db, userId, role } = await requireStudio(slug)
   const isNew = id === "new"
@@ -35,13 +37,13 @@ export default async function Appointment({ params, searchParams }: {
 
   if (role === "detailer" && existing) {
     const next = progression[existing.status]
-    return <><Heading title={customer?.full_name ?? "Appointment"} description={statusLabel(existing.status)} back={back} />
+    return <><Heading title={customer?.full_name ?? t("Appointment")} description={t(statusLabel(existing.status))} back={back} />
       <div className="panel max-w-2xl space-y-4 p-5 text-sm">
         <Link href={`/${slug}/vehicles/${existing.vehicle_id}`} className="text-primary hover:underline">{vehicle?.make} {vehicle?.model}</Link>
         <p>{dateTime(existing.starts_at, studio.timezone, studio.locale)} – {dateTime(existing.ends_at, studio.timezone, studio.locale)}</p>
         <p>{money(existing.price_minor, studio.currency, studio.locale)}</p>
         <p className="whitespace-pre-wrap">{existing.notes}</p>
-        {next && existing.employee_id === userId && <RecordForm compact action={advanceAppointment.bind(null, slug, id, next)} label={`Mark ${statusLabel(next).toLowerCase()}`} />}
+        {next && existing.employee_id === userId && <RecordForm compact action={advanceAppointment.bind(null, slug, id, next)} label={t("Mark {0}", t(statusLabel(next)).toLowerCase())} />}
       </div></>
   }
 
@@ -67,12 +69,12 @@ export default async function Appointment({ params, searchParams }: {
     notes: existing.notes, services: selected,
   } : undefined
 
-  return <><Heading title={isNew ? "New appointment" : customer?.full_name ?? "Appointment"} description={studio.timezone} back={back} />
+  return <><Heading title={isNew ? t("New appointment") : customer?.full_name ?? t("Appointment")} description={studio.timezone} back={back} />
     <div className="panel max-w-3xl p-5">
       {!activeCustomers.length || !vehicles.data?.length ?
-        <Link className="text-sm text-primary hover:underline" href={`/${slug}/vehicles/new`}>Register a vehicle for an active customer first</Link>
+        <Link className="text-sm text-primary hover:underline" href={`/${slug}/vehicles/new`}>{t("Register a vehicle for an active customer first")}</Link>
         : !activeServices.length ?
-          <Link className="text-sm text-primary hover:underline" href={`/${slug}/services/new`}>Create a service first</Link>
+          <Link className="text-sm text-primary hover:underline" href={`/${slug}/services/new`}>{t("Create a service first")}</Link>
           : <AppointmentForm action={saveAppointment.bind(null, slug, isNew ? null : id)} customers={activeCustomers}
             vehicles={vehicles.data} staff={staff.data ?? []} locations={locations.data ?? []} services={activeServices} currency={studio.currency}
             record={record} initialDate={requestedDate.success ? requestedDate.data : start.slice(0, 10)} />}

@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Download } from "lucide-react"
@@ -18,6 +19,7 @@ const nextStatus: Partial<Record<string, string>> = {
 }
 
 export default async function WorkOrder({ params }: { params: Promise<{ studio: string; id: string }> }) {
+  const t = await getTranslation()
   const { studio: slug, id } = await params
   const { studio, db, role, userId } = await requireStudio(slug)
   if (!identifier.safeParse(id).success) notFound()
@@ -37,52 +39,52 @@ export default async function WorkOrder({ params }: { params: Promise<{ studio: 
   const canEdit = role !== "detailer"
   const next = nextStatus[order.status]
   return <>
-    <Heading title={`Work order WO-${order.number}`} description={statusLabel(order.status)}
+    <Heading title={t("Work order WO-{0}", order.number)} description={t(statusLabel(order.status))}
       back={{ href: `/${slug}/work-orders`, label: "Work orders" }}
-      action={<Button asChild variant="outline"><a href={`/${slug}/work-orders/${id}/pdf`}><Download />Download PDF</a></Button>} />
+      action={<Button asChild variant="outline"><a href={`/${slug}/work-orders/${id}/pdf`}><Download />{t("Download PDF")}</a></Button>} />
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
       <div className="space-y-4">
-        <Section title="Job details">
+        <Section title={t("Job details")}>
           <QuoteSummary doc={document} />
-          <Link className="mt-4 inline-block text-sm text-primary hover:underline" href={`/${slug}/quotes/${order.quote_id}`}>Open quotation Q-{document.number}</Link>
+          <Link className="mt-4 inline-block text-sm text-primary hover:underline" href={`/${slug}/quotes/${order.quote_id}`}>{t("Open quotation Q-")}{document.number}</Link>
         </Section>
       </div>
       <div className="space-y-4">
-        <Section title="Assignment and status">
-          {canEdit ? <RecordForm action={updateOrder.bind(null, slug, id)} label="Update work order">
-            <Field label="Employee"><select name="employee" className="control" defaultValue={order.employee_id ?? ""}>
-              <option value="">Unassigned</option>
+        <Section title={t("Assignment and status")}>
+          {canEdit ? <RecordForm action={updateOrder.bind(null, slug, id)} label={t("Update work order")}>
+            <Field label={t("Employee")}><select name="employee" className="control" defaultValue={order.employee_id ?? ""}>
+              <option value="">{t("Unassigned")}</option>
               {staff.data?.map((employee) => <option key={employee.user_id} value={employee.user_id}>{employee.display_name}</option>)}
             </select></Field>
-            <Field label="Status"><select name="status" className="control" defaultValue={order.status}>
-              {appointmentStatuses.map((state) => <option key={state} value={state}>{statusLabel(state)}</option>)}
+            <Field label={t("Status")}><select name="status" className="control" defaultValue={order.status}>
+              {appointmentStatuses.map((state) => <option key={state} value={state}>{t(statusLabel(state))}</option>)}
             </select></Field>
           </RecordForm> : <div className="space-y-3 text-sm">
-            <p>{staff.data?.find((employee) => employee.user_id === order.employee_id)?.display_name ?? "Unassigned"}</p>
-            {next && order.employee_id === userId && <RecordForm compact action={updateOrder.bind(null, slug, id)} label={`Mark ${statusLabel(next).toLowerCase()}`}>
+            <p>{staff.data?.find((employee) => employee.user_id === order.employee_id)?.display_name ?? t("Unassigned")}</p>
+            {next && order.employee_id === userId && <RecordForm compact action={updateOrder.bind(null, slug, id)} label={t("Mark {0}", t(statusLabel(next)).toLowerCase())}>
               <input type="hidden" name="status" value={next} /><input type="hidden" name="employee" value="" />
             </RecordForm>}
           </div>}
         </Section>
-        {!!locations.data?.length && <Section title="Location">
-          {canEdit ? <RecordForm compact action={assignLocation.bind(null, slug, id)} label="Assign location">
-            <Field label="Job location"><select className="control" name="location" defaultValue={order.location_id ?? ""}>
-              <option value="">Unassigned</option>{locations.data.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
+        {!!locations.data?.length && <Section title={t("Location")}>
+          {canEdit ? <RecordForm compact action={assignLocation.bind(null, slug, id)} label={t("Assign location")}>
+            <Field label={t("Job location")}><select className="control" name="location" defaultValue={order.location_id ?? ""}>
+              <option value="">{t("Unassigned")}</option>{locations.data.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
             </select></Field>
-          </RecordForm> : <p className="text-sm">{locations.data.find((entry) => entry.id === order.location_id)?.name ?? "Unassigned"}</p>}
+          </RecordForm> : <p className="text-sm">{locations.data.find((entry) => entry.id === order.location_id)?.name ?? t("Unassigned")}</p>}
         </Section>}
-        <Section title="Payments">
-          <p className="mb-3 text-sm font-medium">{balance === 0 ? "Paid" : order.paid_minor > 0 ? "Partially paid" : "Unpaid"}</p>
-          <dl className="mb-3 grid grid-cols-2 gap-2 text-sm"><dt>Paid</dt><dd className="text-right">{money(order.paid_minor, document.currency)}</dd>
-            <dt>Outstanding</dt><dd className="text-right">{money(balance, document.currency)}</dd></dl>
+        <Section title={t("Payments")}>
+          <p className="mb-3 text-sm font-medium">{balance === 0 ? t("Paid") : order.paid_minor > 0 ? t("Partially paid") : t("Unpaid")}</p>
+          <dl className="mb-3 grid grid-cols-2 gap-2 text-sm"><dt>{t("Paid")}</dt><dd className="text-right">{money(order.paid_minor, document.currency)}</dd>
+            <dt>{t("Outstanding")}</dt><dd className="text-right">{money(balance, document.currency)}</dd></dl>
           {payments.data?.length ? <ul className="mb-3 divide-y divide-border text-sm">{payments.data.map((payment) => <li key={payment.id} className="py-2">
-            {money(payment.amount_minor, document.currency)} · {statusLabel(payment.method)}
+            {money(payment.amount_minor, document.currency)} · {t(statusLabel(payment.method))}
             <p className="text-xs text-muted-foreground">{dateTime(payment.paid_at, studio.timezone, studio.locale)}</p>
-          </li>)}</ul> : <Empty>No payments recorded yet.</Empty>}
-          {canEdit && balance > 0 && order.status !== "cancelled" && <RecordForm action={recordPayment.bind(null, slug, id, crypto.randomUUID())} label="Record payment">
-            <Field label={`Amount (${document.currency})`}><input name="amount" className="control" type="number" min="0.01" max={balance / 100} step="0.01" required /></Field>
-            <Field label="Method"><select name="method" className="control">
-              {paymentMethods.map((method) => <option key={method} value={method}>{statusLabel(method)}</option>)}
+          </li>)}</ul> : <Empty>{t("No payments recorded yet.")}</Empty>}
+          {canEdit && balance > 0 && order.status !== "cancelled" && <RecordForm action={recordPayment.bind(null, slug, id, crypto.randomUUID())} label={t("Record payment")}>
+            <Field label={t("Amount ({0})", document.currency)}><input name="amount" className="control" type="number" min="0.01" max={balance / 100} step="0.01" required /></Field>
+            <Field label={t("Method")}><select name="method" className="control">
+              {paymentMethods.map((method) => <option key={method} value={method}>{t(statusLabel(method))}</option>)}
             </select></Field>
           </RecordForm>}
         </Section>

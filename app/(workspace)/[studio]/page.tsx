@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import Link from "next/link"
 import { ArrowDownRight, ArrowUpRight, BadgeCheck, Calendar, CheckCircle2, CircleDollarSign, Clock3, Plus, ReceiptText, UsersRound } from "lucide-react"
 import { z } from "zod"
@@ -6,6 +7,7 @@ import { Empty, Heading, Section } from "@/components/records"
 import { RevenueChart } from "@/components/revenue-chart"
 import { localDateTime } from "@/lib/calendar"
 import { dateTime, money, statusLabel } from "@/lib/format"
+import { getUiLanguage } from "@/lib/ui-language-server"
 import { dictionary } from "@/lib/i18n"
 import { requireStudio } from "@/lib/workspace"
 
@@ -26,8 +28,9 @@ export default async function Overview({ params, searchParams }: {
   params: Promise<{ studio: string }>
   searchParams: Promise<{ from?: string; to?: string; currency?: string }>
 }) {
+  const t = await getTranslation()
   const { studio, role, db } = await requireStudio((await params).studio)
-  const copy = dictionary(studio.locale)
+  const copy = dictionary(await getUiLanguage())
   const base = `/${studio.slug}`
   const search = await searchParams
   const days = rangeSchema.safeParse(search)
@@ -68,7 +71,7 @@ export default async function Overview({ params, searchParams }: {
       <Button className="h-10" variant="outline">{copy.apply}</Button>
       <Button className="h-10" asChild variant="ghost"><Link href={base}>{copy.month}</Link></Button>
     </form>
-    {(search.from || search.to) && !days.success && <p className="error mb-4" role="alert">Choose a valid date range of up to 367 days.</p>}
+    {(search.from || search.to) && !days.success && <p className="error mb-4" role="alert">{t("Choose a valid date range of up to 367 days.")}</p>}
     <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {stats.map(({ label, value, icon: Icon, href }, index) => <Link className={`panel group space-y-3 p-3 hover:border-primary/45 sm:p-4 ${index === stats.length - 1 ? "col-span-2" : ""}`} key={label} href={base + href}>
         <div className="flex items-start gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
@@ -90,15 +93,15 @@ export default async function Overview({ params, searchParams }: {
             {report.popular.length ? <ul className="space-y-4">{report.popular.map((item) => <li className="space-y-1.5" key={item.label}>
               <div className="flex justify-between gap-2 text-sm"><span>{item.label}</span><span className="text-muted-foreground">{item.jobs}</span></div>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/75" style={{ width: `${100 * item.jobs / report.popular[0].jobs}%` }} /></div>
-            </li>)}</ul> : <Empty>No services on completed work orders in this range.</Empty>}
+            </li>)}</ul> : <Empty>{t("No services on completed work orders in this range.")}</Empty>}
           </Section>
         </div>
         <div className="order-5">
           <Section title={copy.expiringWarranties}>
             {report.warranties.length ? <ul className="divide-y divide-border text-sm">{report.warranties.map((warranty) => <li key={warranty.id} className="py-2">
               <Link className="font-medium hover:text-primary hover:underline" href={`${base}/warranties/${warranty.id}`}>W-{warranty.number} · {warranty.product}</Link>
-              <p className="text-xs text-muted-foreground">{warranty.customer} · Expires {warranty.expires_on}</p>
-            </li>)}</ul> : <Empty>No warranties expire in the next 30 days.</Empty>}
+              <p className="text-xs text-muted-foreground">{warranty.customer}{" "}{t("· Expires")}{" "}{warranty.expires_on}</p>
+            </li>)}</ul> : <Empty>{t("No warranties expire in the next 30 days.")}</Empty>}
           </Section>
         </div>
       </div>
@@ -110,9 +113,9 @@ export default async function Overview({ params, searchParams }: {
                 <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">{time.format(new Date(appointment.starts_at))}</span>
                 <span className="min-w-0 flex-1"><span className="block font-medium">{appointment.full_name}</span>
                   <span className="block text-xs text-muted-foreground">{appointment.vehicle}{appointment.employee && ` · ${appointment.employee}`}</span></span>
-                <span className="text-right text-xs text-muted-foreground">{statusLabel(appointment.status)}</span>
+                <span className="text-right text-xs text-muted-foreground">{t(statusLabel(appointment.status))}</span>
               </Link>
-            </li>)}</ul> : <Empty>No appointments scheduled today.</Empty>}
+            </li>)}</ul> : <Empty>{t("No appointments scheduled today.")}</Empty>}
           </Section>
         </div>
         <div className="order-4">
@@ -122,7 +125,7 @@ export default async function Overview({ params, searchParams }: {
                 <ArrowDownRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span>{item.title}
                   <time className="block text-xs text-muted-foreground" dateTime={item.at}>{dateTime(item.at, studio.timezone, studio.locale)}</time></span>
               </Link>
-            </li>)}</ul> : <Empty>No recent activity in this range.</Empty>}
+            </li>)}</ul> : <Empty>{t("No recent activity in this range.")}</Empty>}
           </Section>
         </div>
       </div>

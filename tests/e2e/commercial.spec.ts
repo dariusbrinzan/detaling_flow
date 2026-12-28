@@ -29,6 +29,17 @@ test("studio runs a detailing job from booking through certificates and customer
   await page.getByLabel("Registration number").fill("TEST 123")
   await page.getByRole("button", { name: "Register vehicle" }).click()
   await expect(page.getByRole("heading", { name: "Volvo V60" })).toBeVisible()
+  const profile = page.url()
+  await page.getByRole("link", { name: "Preview wrap and chrome delete" }).click()
+  await expect(page.getByLabel("Make", { exact: true })).toHaveValue("Volvo")
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("V60")
+  await page.getByRole("button", { name: "Switch to Romanian" }).click()
+  await expect(page.getByRole("heading", { name: "Simulator de colantare" })).toBeVisible()
+  await page.getByRole("link", { name: "Clienți", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Clienți", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Schimbă în engleză" }).click()
+  await expect(page.getByRole("heading", { name: "Customers", exact: true })).toBeVisible()
+  await page.goto(profile)
   await page.getByLabel("Vehicle photo").setInputFiles({
     name: "test-photo.png",
     mimeType: "image/png",

@@ -1,5 +1,6 @@
 "use client"
 
+import { useTranslation } from "@/components/language"
 import Link from "next/link"
 import { useState, useTransition, type DragEvent } from "react"
 import { Plus } from "lucide-react"
@@ -36,6 +37,7 @@ export function CalendarGrid({ slug, days, today, view, selected, canEdit }: {
   selected: string
   canEdit: boolean
 }) {
+  const t = useTranslation()
   const [message, setMessage] = useState<{ error?: string; notice?: string }>({})
   const [pending, transition] = useTransition()
   const [hovered, setHovered] = useState("")
@@ -70,13 +72,13 @@ export function CalendarGrid({ slug, days, today, view, selected, canEdit }: {
       className={cn("block rounded-md border border-l-2 bg-card p-2 text-xs hover:bg-muted", statusStyle[entry.status])}>
       <span className="block font-semibold">{entry.time} · {entry.name}</span>
       <span className="block text-muted-foreground">{entry.vehicle}</span>
-      <span className="block text-muted-foreground">{statusLabel(entry.status)}</span>
+      <span className="block text-muted-foreground">{t(statusLabel(entry.status))}</span>
     </Link>
   }
 
   return <>
-    {message.error && <p className="error mb-3" role="alert">{message.error}</p>}
-    {(pending || message.notice) && <p className="mb-3 text-sm text-muted-foreground" role="status">{pending ? "Moving appointment…" : message.notice}</p>}
+    {message.error && <p className="error mb-3" role="alert">{t(message.error)}</p>}
+    {(pending || message.notice) && <p className="mb-3 text-sm text-muted-foreground" role="status">{pending ? t("Moving appointment…") : t(message.notice ?? "")}</p>}
     <div className={cn("panel grid overflow-hidden", view === "day" ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-7")}>
       {days.map((day) => <section key={day.date} aria-label={day.label}
         onDragOver={view === "day" ? undefined : (event) => allowDrop(event, day.date)}
@@ -88,7 +90,7 @@ export function CalendarGrid({ slug, days, today, view, selected, canEdit }: {
         )}>
         <div className="mb-2 flex items-center justify-between gap-1">
           <h2 className={cn("text-xs font-semibold", day.date === today && "text-primary dark:text-blue-300")}>{day.label}</h2>
-          {canEdit && <Link className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-primary" href={`${base}/new?date=${day.date}`} aria-label={`New appointment on ${day.label}`}><Plus className="size-4" /></Link>}
+          {canEdit && <Link className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-primary" href={`${base}/new?date=${day.date}`} aria-label={t("New appointment on {0}", day.label)}><Plus className="size-4" /></Link>}
         </div>
         {view === "day" ? Array.from({ length: 24 }, (_, hour) => {
           const slot = `${String(hour).padStart(2, "0")}:00`

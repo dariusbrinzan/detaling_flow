@@ -1,6 +1,7 @@
 const english = {
   overview: "Overview", customers: "Customers", vehicles: "Vehicles", calendar: "Calendar",
   services: "Services", quotes: "Quotes", workOrders: "Work orders", warranties: "Warranties",
+  simulator: "Wrap simulator",
   inspections: "Inspections", team: "Team", analytics: "Analytics", billing: "Billing", settings: "Settings",
   addStudio: "Add studio", signOut: "Sign out", workspace: "Workspace", activeWorkspace: "Active workspace",
   openMenu: "Open menu", closeMenu: "Close menu", expandSidebar: "Expand sidebar", collapseSidebar: "Collapse sidebar",
@@ -16,6 +17,7 @@ const english = {
 const romanian: typeof english = {
   overview: "Prezentare generală", customers: "Clienți", vehicles: "Vehicule", calendar: "Calendar",
   services: "Servicii", quotes: "Oferte", workOrders: "Comenzi de lucru", warranties: "Garanții",
+  simulator: "Simulator de colantare",
   inspections: "Inspecții", team: "Echipă", analytics: "Analiză", billing: "Abonament", settings: "Setări",
   addStudio: "Adaugă studio", signOut: "Deconectare", workspace: "Spațiu de lucru", activeWorkspace: "Spațiu de lucru activ",
   openMenu: "Deschide meniul", closeMenu: "Închide meniul", expandSidebar: "Extinde meniul lateral", collapseSidebar: "Restrânge meniul lateral",
@@ -31,6 +33,7 @@ const romanian: typeof english = {
 const german: typeof english = {
   overview: "Übersicht", customers: "Kunden", vehicles: "Fahrzeuge", calendar: "Kalender",
   services: "Leistungen", quotes: "Angebote", workOrders: "Arbeitsaufträge", warranties: "Garantien",
+  simulator: "Folierungssimulator",
   inspections: "Inspektionen", team: "Team", analytics: "Auswertungen", billing: "Abonnement", settings: "Einstellungen",
   addStudio: "Studio hinzufügen", signOut: "Abmelden", workspace: "Arbeitsbereich", activeWorkspace: "Aktiver Arbeitsbereich",
   openMenu: "Menü öffnen", closeMenu: "Menü schließen", expandSidebar: "Seitenleiste erweitern", collapseSidebar: "Seitenleiste einklappen",

@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import Link from "next/link"
 import { addDays, formatISO } from "date-fns"
 import { z } from "zod"
@@ -22,12 +23,13 @@ export default async function AnalyticsPage({ params, searchParams }: {
   params: Promise<{ studio: string }>
   searchParams: Promise<{ from?: string; to?: string }>
 }) {
+  const t = await getTranslation()
   const { studio: slug } = await params
   const { studio, db, role } = await requireStudio(slug)
   const access = await getEntitlements(slug)
-  if (!access.business) return <><Heading title="Analytics" />
-    <Section title="Advanced analytics"><p className="text-sm">Available on Business.</p>
-      {(role === "owner" || role === "manager") && <Button asChild className="mt-4"><Link href={`/${slug}/billing`}>View plans</Link></Button>}
+  if (!access.business) return <><Heading title={t("Analytics")} />
+    <Section title={t("Advanced analytics")}><p className="text-sm">{t("Available on Business.")}</p>
+      {(role === "owner" || role === "manager") && <Button asChild className="mt-4"><Link href={`/${slug}/billing`}>{t("View plans")}</Link></Button>}
     </Section></>
   const search = await searchParams
   const valid = range.safeParse(search)
@@ -44,38 +46,38 @@ export default async function AnalyticsPage({ params, searchParams }: {
   const percent = new Intl.NumberFormat(studio.locale, { style: "percent", maximumFractionDigits: 1 })
 
   return <>
-    <Heading title="Analytics" description="Compare location performance, staff throughput and quotation conversion." />
+    <Heading title={t("Analytics")} description={t("Compare location performance, staff throughput and quotation conversion.")} />
     <form className="mb-4 flex flex-wrap items-end gap-2">
-      <label className="field">From<input className="control" type="date" name="from" defaultValue={from} required /></label>
-      <label className="field">To<input className="control" type="date" name="to" defaultValue={to} required /></label>
-      <Button className="h-10" variant="outline">Apply range</Button>
+      <label className="field">{t("From")}<input className="control" type="date" name="from" defaultValue={from} required /></label>
+      <label className="field">{t("To")}<input className="control" type="date" name="to" defaultValue={to} required /></label>
+      <Button className="h-10" variant="outline">{t("Apply range")}</Button>
     </form>
-    {(search.from || search.to) && !valid.success && <p className="error mb-4" role="alert">Choose a valid date range of up to 367 days.</p>}
+    {(search.from || search.to) && !valid.success && <p className="error mb-4" role="alert">{t("Choose a valid date range of up to 367 days.")}</p>}
     <div className="grid items-start gap-4 xl:grid-cols-2">
-      <Section title="Quotation conversion">
+      <Section title={t("Quotation conversion")}>
         <p className="text-3xl font-semibold">{percent.format(report.quotes.published ? report.quotes.accepted / report.quotes.published : 0)}</p>
-        <p className="mt-2 text-sm text-muted-foreground">{report.quotes.accepted} accepted · {report.quotes.published} published · {report.quotes.drafts} drafts</p>
+        <p className="mt-2 text-sm text-muted-foreground">{report.quotes.accepted}{" "}{t("accepted ·")}{" "}{report.quotes.published}{" "}{t("published ·")}{" "}{report.quotes.drafts}{" "}{t("drafts")}</p>
       </Section>
-      <Section title="Employee throughput">
+      <Section title={t("Employee throughput")}>
         {report.employees.length ? <ul className="divide-y divide-border">{report.employees.map((row) => <li className="flex flex-wrap justify-between gap-2 py-2 text-sm" key={row.employee}>
-          <span>{row.employee}</span><span className="text-muted-foreground">{row.completed} completed / {row.jobs} orders</span>
-        </li>)}</ul> : <Empty>No work orders in this range.</Empty>}
+          <span>{row.employee}</span><span className="text-muted-foreground">{row.completed}{" "}{t("completed /")}{" "}{row.jobs}{" "}{t("orders")}</span>
+        </li>)}</ul> : <Empty>{t("No work orders in this range.")}</Empty>}
       </Section>
-      <Section title="Work orders by location">
+      <Section title={t("Work orders by location")}>
         {report.locations.length ? <div className="overflow-x-auto"><table className="data-table">
-          <thead><tr><th>Location</th><th>Jobs</th><th>Paid</th><th>Outstanding</th></tr></thead>
+          <thead><tr><th>{t("Location")}</th><th>{t("Jobs")}</th><th>{t("Paid")}</th><th>{t("Outstanding")}</th></tr></thead>
           <tbody>{report.locations.map((row) => <tr key={`${row.location}-${row.currency}`}>
             <td>{row.location}</td><td>{row.jobs}</td><td>{money(row.paid, row.currency, studio.locale)}</td><td>{money(row.outstanding, row.currency, studio.locale)}</td>
           </tr>)}</tbody>
-        </table></div> : <Empty>No work orders in this range.</Empty>}
+        </table></div> : <Empty>{t("No work orders in this range.")}</Empty>}
       </Section>
-      <Section title="Scheduled hours by location">
+      <Section title={t("Scheduled hours by location")}>
         {report.schedule.length ? <div className="overflow-x-auto"><table className="data-table">
-          <thead><tr><th>Location</th><th>Appointments</th><th>Cancelled</th><th>Hours</th></tr></thead>
+          <thead><tr><th>{t("Location")}</th><th>{t("Appointments")}</th><th>{t("Cancelled")}</th><th>{t("Hours")}</th></tr></thead>
           <tbody>{report.schedule.map((row) => <tr key={row.location}>
             <td>{row.location}</td><td>{row.booked}</td><td>{row.cancelled}</td><td>{new Intl.NumberFormat(studio.locale, { maximumFractionDigits: 1 }).format(row.booked_hours)}</td>
           </tr>)}</tbody>
-        </table></div> : <Empty>No appointments in this range.</Empty>}
+        </table></div> : <Empty>{t("No appointments in this range.")}</Empty>}
       </Section>
     </div>
   </>

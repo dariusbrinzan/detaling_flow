@@ -1,3 +1,4 @@
+import { getTranslation } from "@/lib/translate-server"
 import { notFound } from "next/navigation"
 import { Heading } from "@/components/records"
 import { RecordForm } from "@/components/record-form"
@@ -8,6 +9,7 @@ import { archiveService, saveService } from "../../crm-actions"
 import { ServiceForm } from "../../crm-forms"
 
 export default async function Service({ params }: { params: Promise<{ studio: string; id: string }> }) {
+  const t = await getTranslation()
   const { studio: slug, id } = await params
   const { studio, db, role } = await requireStudio(slug)
   const back = { href: `/${slug}/services`, label: "Services" }
@@ -22,7 +24,7 @@ export default async function Service({ params }: { params: Promise<{ studio: st
 
   if (id === "new") {
     if (role === "detailer") notFound()
-    return <><Heading title="New service" back={back} />
+    return <><Heading title={t("New service")} back={back} />
       <div className="panel max-w-2xl p-5"><ServiceForm action={saveService.bind(null, slug, null)} currency={studio.currency} vat={studio.vat_bps} options={options} components={components} /></div></>
   }
   if (!identifier.safeParse(id).success) notFound()
@@ -30,17 +32,17 @@ export default async function Service({ params }: { params: Promise<{ studio: st
   if (error) throw new Error("Unable to load the service", { cause: error })
   if (!data) notFound()
 
-  return <><Heading title={data.name} description={data.archived_at ? "Archived service" : undefined} back={back} />
+  return <><Heading title={data.name} description={data.archived_at ? t("Archived service") : undefined} back={back} />
     <div className="panel max-w-2xl space-y-4 p-5">
       {role === "detailer" ? <dl className="space-y-2 text-sm">
-        {data.is_package && <div><dt className="text-muted-foreground">Included services</dt><dd>{options.filter((item) => components.includes(item.id)).map((item) => item.name).join(", ")}</dd></div>}
-        <div><dt className="text-muted-foreground">Description</dt><dd className="whitespace-pre-wrap">{data.description || "—"}</dd></div>
-        <div><dt className="text-muted-foreground">Price before tax</dt><dd>{money(data.price_minor, studio.currency, studio.locale)}</dd></div>
-        <div><dt className="text-muted-foreground">Tax rate</dt><dd>{data.tax_bps / 100}%</dd></div>
-        <div><dt className="text-muted-foreground">Duration</dt><dd>{data.duration_minutes} min</dd></div>
+        {data.is_package && <div><dt className="text-muted-foreground">{t("Included services")}</dt><dd>{options.filter((item) => components.includes(item.id)).map((item) => item.name).join(", ")}</dd></div>}
+        <div><dt className="text-muted-foreground">{t("Description")}</dt><dd className="whitespace-pre-wrap">{data.description || "—"}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Price before tax")}</dt><dd>{money(data.price_minor, studio.currency, studio.locale)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Tax rate")}</dt><dd>{data.tax_bps / 100}%</dd></div>
+        <div><dt className="text-muted-foreground">{t("Duration")}</dt><dd>{data.duration_minutes} min</dd></div>
       </dl> : <>
         <ServiceForm record={data} action={saveService.bind(null, slug, id)} currency={studio.currency} vat={studio.vat_bps} options={options} components={components} />
-        <RecordForm compact action={archiveService.bind(null, slug, id, !data.archived_at)} label={data.archived_at ? "Restore service" : "Archive service"} />
+        <RecordForm compact action={archiveService.bind(null, slug, id, !data.archived_at)} label={data.archived_at ? t("Restore service") : t("Archive service")} />
       </>}
     </div>
   </>

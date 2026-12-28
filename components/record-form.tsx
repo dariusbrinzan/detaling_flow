@@ -1,5 +1,6 @@
 "use client"
 
+import { useTranslation } from "@/components/language"
 import { useActionState } from "react"
 import type { ReactNode } from "react"
 import type { FormState } from "@/lib/forms"
@@ -12,12 +13,13 @@ export function RecordForm({ action, children, label = "Save changes", compact =
   compact?: boolean
   danger?: boolean
 }) {
+  const t = useTranslation()
   const [state, submit, pending] = useActionState(action, {})
   return <form action={submit} className={compact ? "space-y-2" : "space-y-4"}>
     {children}
-    {state.error && <p className="error" role="alert">{state.error}</p>}
-    {state.notice && <p className="text-sm text-muted-foreground" role="status">{state.notice}</p>}
-    <Button disabled={pending} variant={danger ? "danger" : compact ? "outline" : "default"}>{pending ? "Saving…" : label}</Button>
+    {state.error && <p className="error" role="alert">{t(state.error)}</p>}
+    {state.notice && <p className="text-sm text-muted-foreground" role="status">{t(state.notice)}</p>}
+    <Button disabled={pending} variant={danger ? "danger" : compact ? "outline" : "default"}>{pending ? t("Saving…") : t(label)}</Button>
   </form>
 }
 
