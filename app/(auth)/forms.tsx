@@ -2,12 +2,13 @@
 
 import { useActionState } from "react"
 import { Button } from "@/components/ui/button"
-import { authenticate, setupStudio } from "./actions"
+import { authenticate, exploreDemo, setupStudio } from "./actions"
 
-export function SignInForm() {
+export function SignInForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(authenticate, {})
 
   return <form action={action} className="space-y-4">
+    {next && <input type="hidden" name="next" value={next} />}
     <label className="field">Email<input className="control" name="email" type="email" autoComplete="email" autoCapitalize="off" required /></label>
     <label className="field">Password<input className="control" name="password" type="password" autoComplete="current-password" minLength={8} required /></label>
     {state.error && <p className="error" role="alert">{state.error}</p>}
@@ -25,5 +26,13 @@ export function SetupForm() {
     <label className="field">Your name<input className="control" name="displayName" autoComplete="name" maxLength={120} required /></label>
     {state.error && <p className="error" role="alert">{state.error}</p>}
     <Button className="w-full" disabled={pending}>Create studio</Button>
+  </form>
+}
+
+export function DemoForm() {
+  const [state, action, pending] = useActionState(exploreDemo, {})
+  return <form action={action} className="mt-4 border-t border-border pt-4">
+    {state.error && <p className="error mb-3" role="alert">{state.error}</p>}
+    <Button className="w-full" variant="outline" disabled={pending}>Explore Apex demo</Button>
   </form>
 }

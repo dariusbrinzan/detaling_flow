@@ -34,9 +34,9 @@ export default async function Vehicle({ params, searchParams }: {
 
   const [record, orders, warranties] = await Promise.all([
     db.from("vehicles").select("*, customers(full_name)").eq("studio_id", studio.id).eq("id", id).maybeSingle(),
-    db.from("work_orders").select("number, status, completed_at, quotes(quote_items(description))").eq("studio_id", studio.id)
+    db.from("work_orders").select("id, number, status, completed_at, quotes(quote_items(description))").eq("studio_id", studio.id)
       .eq("vehicle_id", id).order("created_at", { ascending: false }).limit(50),
-    db.from("warranties").select("number, type, manufacturer, product, installed_on, expires_on, maintenance_on, revoked_at")
+    db.from("warranties").select("id, number, type, manufacturer, product, installed_on, expires_on, maintenance_on, revoked_at")
       .eq("studio_id", studio.id).eq("vehicle_id", id).order("installed_on", { ascending: false }),
   ])
   const error = record.error || orders.error || warranties.error
@@ -60,7 +60,7 @@ export default async function Vehicle({ params, searchParams }: {
           {orders.data?.length ? <ul className="divide-y divide-border text-sm">{orders.data.map((order) => {
             const quote = order.quotes as unknown as { quote_items: { description: string }[] } | null
             return <li key={order.number} className="space-y-1 py-2">
-              <strong>Work order {order.number}</strong><span className="ml-2 text-muted-foreground">{statusLabel(order.status)}</span>
+              <Link className="font-medium text-primary hover:underline" href={`/${slug}/work-orders/${order.id}`}>WO-{order.number}</Link><span className="ml-2 text-muted-foreground">{statusLabel(order.status)}</span>
               <p>{quote?.quote_items.map((item) => item.description).join(", ")}</p>
               {order.completed_at && <time className="text-muted-foreground" dateTime={order.completed_at}>{dateTime(order.completed_at, studio.timezone, studio.locale)}</time>}
             </li>
@@ -68,10 +68,11 @@ export default async function Vehicle({ params, searchParams }: {
         </Section>
         <Section title="Installed products and warranties">
           {warranties.data?.length ? <ul className="divide-y divide-border text-sm">{warranties.data.map((warranty) => <li key={warranty.number} className="py-2">
-            <p className="font-medium">{warranty.manufacturer} {warranty.product}</p>
+            <Link className="font-medium text-primary hover:underline" href={`/${slug}/warranties/${warranty.id}`}>{warranty.manufacturer} {warranty.product}</Link>
             <p className="text-muted-foreground">{warranty.type.toUpperCase()} · Installed {warranty.installed_on} · {warranty.revoked_at ? "Revoked" : `Expires ${warranty.expires_on}`}</p>
             {warranty.maintenance_on && <p>Maintenance {warranty.maintenance_on}</p>}
           </li>)}</ul> : <Empty>No recorded installations.</Empty>}
+          {canEdit && <Link className="mt-3 inline-block text-sm text-primary hover:underline" href={`/${slug}/warranties/new?vehicle=${id}`}>Issue warranty</Link>}
         </Section>
       </div>
       <Section title="Vehicle photos"><CustomerFiles slug={slug} customer={vehicle.customer_id} vehicle={id} /></Section>

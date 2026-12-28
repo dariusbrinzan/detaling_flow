@@ -22,7 +22,7 @@ export default async function Calendar({ params, searchParams }: {
   const dateFormat = new Intl.DateTimeFormat(studio.locale, { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" })
   const titleFormat = new Intl.DateTimeFormat(studio.locale, { month: "long", year: "numeric", timeZone: "UTC" })
   const calendarUrl = (day: string, mode = view) => `/${slug}/calendar?view=${mode}&date=${day}`
-  const { data, error } = await db.from("appointments").select("id, starts_at, status, customers(full_name), vehicles(make, model)")
+  const { data, error } = await db.from("appointments").select("id, starts_at, status, vehicles(make, model, customers(full_name))")
     .eq("studio_id", studio.id).gte("starts_at", dayBoundary(range.days[0], studio.timezone).toISOString())
     .lt("starts_at", dayBoundary(range.end, studio.timezone).toISOString()).order("starts_at")
   if (error) throw new Error("Unable to load appointments", { cause: error })
@@ -30,13 +30,12 @@ export default async function Calendar({ params, searchParams }: {
   const byDay = new Map<string, CalendarEntry[]>()
   for (const appointment of data) {
     const local = localDateTime(new Date(appointment.starts_at), studio.timezone)
-    const customer = appointment.customers as unknown as { full_name: string } | null
-    const vehicle = appointment.vehicles as unknown as { make: string; model: string } | null
+    const vehicle = appointment.vehicles as unknown as { make: string; model: string; customers: { full_name: string } | null } | null
     const key = local.slice(0, 10)
     const entries = byDay.get(key) ?? []
     entries.push({
       id: appointment.id, startsAt: appointment.starts_at, time: local.slice(11),
-      name: customer?.full_name ?? "Customer", vehicle: vehicle ? `${vehicle.make} ${vehicle.model}` : "",
+      name: vehicle?.customers?.full_name ?? "Customer", vehicle: vehicle ? `${vehicle.make} ${vehicle.model}` : "",
       status: appointment.status,
     })
     byDay.set(key, entries)

@@ -52,3 +52,9 @@ Create a Supabase project, link it with `supabase link --project-ref <ref>`, the
 Run `npm run typecheck` and `npm run build` with Node.js 22.
 
 Run `supabase test db` with the local stack running to verify onboarding, tenant isolation, role restrictions and the CRM audit trail.
+
+Run `npm test` for calendar and time-zone behavior. Install Chromium with `npx playwright install chromium` and run `npm run test:e2e` with local Supabase running and email confirmations disabled in that local project. The browser test creates its own workspace and exercises registration, CRM, private photo storage, scheduling, quote approval, payment, PDFs and public warranty verification.
+
+## Apex demo
+
+Use a dedicated Supabase project for a hosted demo. Apply the same migrations, set `DETAILFLOW_DEMO_MODE=true`, and fill in `DEMO_EMAIL`, `DEMO_PASSWORD` and the server-only `SUPABASE_SECRET_KEY` in that demo deployment. Run `npm run seed:demo` with the demo project's settings in the local environment file. The seed can run again safely against the same Apex workspace. Open **Explore Apex demo** on the sign-in page. Demo visitors share the fictional studio.

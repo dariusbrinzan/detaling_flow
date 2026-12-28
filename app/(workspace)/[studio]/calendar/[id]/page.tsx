@@ -24,14 +24,14 @@ export default async function Appointment({ params, searchParams }: {
   if ((!isNew && !identifier.safeParse(id).success) || (isNew && role === "detailer")) notFound()
 
   const current = isNew ? null : await db.from("appointments")
-    .select("*, appointment_services(service_id), customers(full_name), vehicles(make, model)")
+    .select("*, appointment_services(service_id), vehicles(make, model, customers(full_name))")
     .eq("studio_id", studio.id).eq("id", id).maybeSingle()
   if (current?.error) throw new Error("Unable to load appointment", { cause: current.error })
   if (!isNew && !current?.data) notFound()
   const existing = current?.data
   const back = { href: `/${slug}/calendar`, label: "Calendar" }
-  const customer = existing?.customers as { full_name: string } | null | undefined
-  const vehicle = existing?.vehicles as { make: string; model: string } | null | undefined
+  const vehicle = existing?.vehicles as { make: string; model: string; customers: { full_name: string } | null } | null | undefined
+  const customer = vehicle?.customers
 
   if (role === "detailer" && existing) {
     const next = progression[existing.status]

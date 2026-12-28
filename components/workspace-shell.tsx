@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { CalendarDays, CarFront, ChevronDown, LayoutDashboard, ListChecks, UsersRound, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, X } from "lucide-react"
+import { CalendarDays, CarFront, ChevronDown, ClipboardList, FileText, LayoutDashboard, ListChecks, UsersRound, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings2, ShieldCheck, Sun, Users, X } from "lucide-react"
 import { Brand } from "./brand"
 import { Button } from "./ui/button"
 import { signOut } from "@/app/(auth)/actions"
@@ -15,6 +15,11 @@ const navigation = [
   { label: "Vehicles", path: "/vehicles", icon: CarFront },
   { label: "Calendar", path: "/calendar", icon: CalendarDays },
   { label: "Services", path: "/services", icon: ListChecks },
+  { label: "Quotes", path: "/quotes", icon: FileText },
+  { label: "Work orders", path: "/work-orders", icon: ClipboardList },
+  { label: "Warranties", path: "/warranties", icon: ShieldCheck },
+  { label: "Team", path: "/team", icon: Users },
+  { label: "Settings", path: "/settings", icon: Settings2, managersOnly: true },
 ]
 
 export function WorkspaceShell({ children, studio, workspaces, name, role }: {
@@ -62,7 +67,7 @@ export function WorkspaceShell({ children, studio, workspaces, name, role }: {
         <Link href="/setup" className="flex items-center gap-2 px-2 py-1 text-xs text-muted-foreground hover:text-foreground"><Plus className="size-3.5" />Add studio</Link>
       </div>
       <nav aria-label="Workspace" className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
-        {navigation.map(({ label, path: suffix, icon: Icon }) => {
+        {navigation.filter((item) => !item.managersOnly || role === "owner" || role === "manager").map(({ label, path: suffix, icon: Icon }) => {
           const href = base + suffix
           const active = path === href || (suffix !== "" && path.startsWith(href + "/"))
           return <Link key={href} href={href} onClick={() => setMobile(false)} title={label} aria-current={active ? "page" : undefined}
