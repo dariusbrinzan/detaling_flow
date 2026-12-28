@@ -19,7 +19,9 @@ export default async function Book({ params }: { params: Promise<{ slug: string 
   const today = localDateTime(new Date(), data.timezone).slice(0, 10)
   const hours = Object.entries(data.opening_hours as WeeklySchedule)
   return <main className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
-    <p className="text-sm font-semibold text-primary">{data.name}</p>
+    <p className="flex items-center gap-2 text-sm font-semibold">
+      <span className="size-2.5 rounded-full" aria-hidden style={{ backgroundColor: data.color }} />{data.name}
+    </p>
     <h1 className="mt-2 text-3xl font-semibold tracking-tight">{data.headline || "Request an appointment"}</h1>
     <p className="mb-5 mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{data.description || "Tell the studio which service you need and when you would like to visit."}</p>
     <div className="panel p-5 sm:p-6">

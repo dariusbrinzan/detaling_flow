@@ -1,5 +1,6 @@
 import type Stripe from "stripe"
 import { type Plan } from "@/lib/billing/plans"
+import { signedStripeEvent } from "@/lib/billing/webhook"
 import { stripeSettings } from "@/lib/billing/server"
 import { identifier } from "@/lib/forms"
 import { adminClient } from "@/lib/supabase/admin"
@@ -11,13 +12,8 @@ export async function POST(request: Request) {
   if (!stripe || !secret) return new Response(null, { status: 503 })
   if (!signature) return new Response(null, { status: 400 })
 
-  let event: Stripe.Event
-  try {
-    event = stripe.api.webhooks.constructEvent(await request.text(), signature, secret)
-  } catch {
-    return new Response(null, { status: 400 })
-  }
-  if (event.livemode !== stripe.live) return new Response(null, { status: 400 })
+  const event = signedStripeEvent(stripe.api.webhooks, await request.text(), signature, secret, stripe.live)
+  if (!event) return new Response(null, { status: 400 })
   if (event.type === "checkout.session.expired") {
     const session = event.data.object
     const { studio_id, checkout_nonce } = session.metadata ?? {}

@@ -70,7 +70,7 @@ export default async function Overview({ params, searchParams }: {
     </form>
     {(search.from || search.to) && !days.success && <p className="error mb-4" role="alert">Choose a valid date range of up to 367 days.</p>}
     <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {stats.map(({ label, value, icon: Icon, href }) => <Link className="panel group space-y-3 p-3 hover:border-primary/45 sm:p-4" key={label} href={base + href}>
+      {stats.map(({ label, value, icon: Icon, href }, index) => <Link className={`panel group space-y-3 p-3 hover:border-primary/45 sm:p-4 ${index === stats.length - 1 ? "col-span-2" : ""}`} key={label} href={base + href}>
         <div className="flex items-start gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
           <Icon className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{label}</span>
           <ArrowUpRight className="ml-auto hidden size-4 shrink-0 text-primary opacity-0 group-hover:opacity-100 sm:block" aria-hidden />
@@ -79,39 +79,53 @@ export default async function Overview({ params, searchParams }: {
       </Link>)}
     </div>
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(300px,1fr)]">
-      <Section title={copy.revenueTrend}>
-        <RevenueChart values={report.trend} locale={studio.locale} currency={currency} monthly={report.granularity === "month"} />
-      </Section>
-      <Section title={copy.today}>
-        {report.appointments.length ? <ul className="divide-y divide-border">{report.appointments.map((appointment) => <li key={appointment.id}>
-          <Link className="flex items-start gap-3 py-3 text-sm hover:text-primary" href={`${base}/calendar/${appointment.id}`}>
-            <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">{time.format(new Date(appointment.starts_at))}</span>
-            <span className="min-w-0 flex-1"><span className="block font-medium">{appointment.full_name}</span>
-              <span className="block text-xs text-muted-foreground">{appointment.vehicle}{appointment.employee && ` · ${appointment.employee}`}</span></span>
-            <span className="text-right text-xs text-muted-foreground">{statusLabel(appointment.status)}</span>
-          </Link>
-        </li>)}</ul> : <Empty>No appointments scheduled today.</Empty>}
-      </Section>
-      <Section title={copy.popular}>
-        {report.popular.length ? <ul className="space-y-4">{report.popular.map((item) => <li className="space-y-1.5" key={item.label}>
-          <div className="flex justify-between gap-2 text-sm"><span>{item.label}</span><span className="text-muted-foreground">{item.jobs}</span></div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/75" style={{ width: `${100 * item.jobs / report.popular[0].jobs}%` }} /></div>
-        </li>)}</ul> : <Empty>No services on completed work orders in this range.</Empty>}
-      </Section>
-      <Section title={copy.activity}>
-        {report.activity.length ? <ul className="divide-y divide-border">{report.activity.map((item) => <li key={item.id}>
-          <Link href={`${base}/${sections[item.kind]}/${item.id}`} className="flex items-start gap-2 py-3 text-sm hover:text-primary">
-            <ArrowDownRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span>{item.title}
-              <time className="block text-xs text-muted-foreground" dateTime={item.at}>{dateTime(item.at, studio.timezone, studio.locale)}</time></span>
-          </Link>
-        </li>)}</ul> : <Empty>No recent activity in this range.</Empty>}
-      </Section>
-      <Section title={copy.expiringWarranties}>
-        {report.warranties.length ? <ul className="divide-y divide-border text-sm">{report.warranties.map((warranty) => <li key={warranty.id} className="py-2">
-          <Link className="font-medium hover:text-primary hover:underline" href={`${base}/warranties/${warranty.id}`}>W-{warranty.number} · {warranty.product}</Link>
-          <p className="text-xs text-muted-foreground">{warranty.customer} · Expires {warranty.expires_on}</p>
-        </li>)}</ul> : <Empty>No warranties expire in the next 30 days.</Empty>}
-      </Section>
+      <div className="contents xl:flex xl:flex-col xl:gap-4">
+        <div className="order-1">
+          <Section title={copy.revenueTrend}>
+            <RevenueChart values={report.trend} locale={studio.locale} currency={currency} monthly={report.granularity === "month"} />
+          </Section>
+        </div>
+        <div className="order-3">
+          <Section title={copy.popular}>
+            {report.popular.length ? <ul className="space-y-4">{report.popular.map((item) => <li className="space-y-1.5" key={item.label}>
+              <div className="flex justify-between gap-2 text-sm"><span>{item.label}</span><span className="text-muted-foreground">{item.jobs}</span></div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/75" style={{ width: `${100 * item.jobs / report.popular[0].jobs}%` }} /></div>
+            </li>)}</ul> : <Empty>No services on completed work orders in this range.</Empty>}
+          </Section>
+        </div>
+        <div className="order-5">
+          <Section title={copy.expiringWarranties}>
+            {report.warranties.length ? <ul className="divide-y divide-border text-sm">{report.warranties.map((warranty) => <li key={warranty.id} className="py-2">
+              <Link className="font-medium hover:text-primary hover:underline" href={`${base}/warranties/${warranty.id}`}>W-{warranty.number} · {warranty.product}</Link>
+              <p className="text-xs text-muted-foreground">{warranty.customer} · Expires {warranty.expires_on}</p>
+            </li>)}</ul> : <Empty>No warranties expire in the next 30 days.</Empty>}
+          </Section>
+        </div>
+      </div>
+      <div className="contents xl:flex xl:flex-col xl:gap-4">
+        <div className="order-2">
+          <Section title={copy.today}>
+            {report.appointments.length ? <ul className="divide-y divide-border">{report.appointments.map((appointment) => <li key={appointment.id}>
+              <Link className="flex items-start gap-3 py-3 text-sm hover:text-primary" href={`${base}/calendar/${appointment.id}`}>
+                <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">{time.format(new Date(appointment.starts_at))}</span>
+                <span className="min-w-0 flex-1"><span className="block font-medium">{appointment.full_name}</span>
+                  <span className="block text-xs text-muted-foreground">{appointment.vehicle}{appointment.employee && ` · ${appointment.employee}`}</span></span>
+                <span className="text-right text-xs text-muted-foreground">{statusLabel(appointment.status)}</span>
+              </Link>
+            </li>)}</ul> : <Empty>No appointments scheduled today.</Empty>}
+          </Section>
+        </div>
+        <div className="order-4">
+          <Section title={copy.activity}>
+            {report.activity.length ? <ul className="divide-y divide-border">{report.activity.map((item) => <li key={item.id}>
+              <Link href={`${base}/${sections[item.kind]}/${item.id}`} className="flex items-start gap-2 py-3 text-sm hover:text-primary">
+                <ArrowDownRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span>{item.title}
+                  <time className="block text-xs text-muted-foreground" dateTime={item.at}>{dateTime(item.at, studio.timezone, studio.locale)}</time></span>
+              </Link>
+            </li>)}</ul> : <Empty>No recent activity in this range.</Empty>}
+          </Section>
+        </div>
+      </div>
     </div>
   </>
 }
