@@ -1,0 +1,32 @@
+# DetailFlow
+
+DetailFlow is a workspace for automotive detailing studios. It brings customers, vehicles, scheduling, job paperwork and warranty history together around the vehicle.
+
+## Architecture and implementation plan
+
+Next.js App Router renders workspace pages on Vercel. TypeScript server actions validate requests and use the signed-in user's Supabase session for database access. PostgreSQL enforces workspace membership with Row Level Security and checks that related records belong to the same studio. Supabase Auth manages identity. Supabase Storage keeps customer files private and issues short-lived download URLs. The UI uses Tailwind, shadcn components and Recharts.
+
+| Workspace navigation | Workflow |
+| --- | --- |
+| Overview | Revenue, workload, payments, warranty deadlines and studio activity |
+| Customers and Vehicles | Customer profiles, documents and vehicle service history |
+| Calendar | Appointments, staff assignments and scheduling |
+| Services | Studio catalog, pricing, duration and packages |
+| Quotes and Work orders | Customer approval, job conversion and payments |
+| Warranties | Certificates, verification and maintenance |
+| Inspections | Check-in, condition reports and check-out |
+| Team and Settings | Staff, permissions, branding, booking and notifications |
+| Billing | Plan, trial and subscription |
+
+Public pages serve booking requests, quote approval, warranty verification and the customer portal. Individual links grant only the intended action or view and can expire or be revoked. The demo runs in an isolated Supabase project with fictional records and disabled delivery.
+
+1. Establish the data model, authentication, workspace authorization and navigation.
+2. Deliver the commercial MVP around the dashboard, CRM, vehicles, calendar, service catalog, quotes, work orders and warranties. Verify core workflows and tenant boundaries.
+3. Add inspections, portal, booking and asynchronous notifications.
+4. Add subscription billing, analytics and multiple locations.
+
+## Database
+
+The first migration defines studios, memberships, locations, customers, vehicles, services, appointments, quotes, work orders and warranties. Monetary amounts use integer minor units. Appointments store timestamps with time zone. Business dates such as installation and expiry use calendar dates. Composite keys enforce studio ownership at relationships, and exclusion constraints protect employee scheduling during concurrent updates.
+
+Use the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and Docker to start the local database with `supabase start`. Apply migrations and reset local data with `supabase db reset`.
