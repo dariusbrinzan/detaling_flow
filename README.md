@@ -30,3 +30,23 @@ Public pages serve booking requests, quote approval, warranty verification and t
 The first migration defines studios, memberships, locations, customers, vehicles, services, appointments, quotes, work orders and warranties. Monetary amounts use integer minor units. Appointments store timestamps with time zone. Business dates such as installation and expiry use calendar dates. Composite keys enforce studio ownership at relationships, and exclusion constraints protect employee scheduling during concurrent updates.
 
 Use the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and Docker to start the local database with `supabase start`. Apply migrations and reset local data with `supabase db reset`.
+
+## Local development
+
+Install Node.js 22, Docker and the Supabase CLI.
+
+```sh
+npm ci
+supabase start
+cp .env.example .env.local
+```
+
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `supabase status`. Set `APP_URL` to the browser's application origin. Start Next.js with `npm run dev`, create an account, and confirm the email using the local mail inbox listed by the CLI. Then create a studio.
+
+## Deployment
+
+Create a Supabase project, link it with `supabase link --project-ref <ref>`, then apply migrations with `supabase db push`. Import the GitHub repository into Vercel and set the variables in `.env.example`. In Supabase Auth, set the deployed app as the site URL and authorize its `/auth/callback` redirect. Deploy from `main`.
+
+## Verification
+
+Run `npm run typecheck` and `npm run build` with Node.js 22.
