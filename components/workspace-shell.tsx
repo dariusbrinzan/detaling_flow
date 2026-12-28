@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { CarFront, ChevronDown, LayoutDashboard, ListChecks, UsersRound, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, X } from "lucide-react"
+import { CalendarDays, CarFront, ChevronDown, LayoutDashboard, ListChecks, UsersRound, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, X } from "lucide-react"
 import { Brand } from "./brand"
 import { Button } from "./ui/button"
 import { signOut } from "@/app/(auth)/actions"
@@ -13,6 +13,7 @@ const navigation = [
   { label: "Overview", path: "", icon: LayoutDashboard },
   { label: "Customers", path: "/customers", icon: UsersRound },
   { label: "Vehicles", path: "/vehicles", icon: CarFront },
+  { label: "Calendar", path: "/calendar", icon: CalendarDays },
   { label: "Services", path: "/services", icon: ListChecks },
 ]
 

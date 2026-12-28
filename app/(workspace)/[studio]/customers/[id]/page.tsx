@@ -73,7 +73,7 @@ export default async function Customer({ params }: { params: Promise<{ studio: s
         </Section>
         <Section title="Appointment history">
           {appointments.data?.length ? <ul className="space-y-2 text-sm">{appointments.data.map((row) => <li key={row.id} className="flex justify-between gap-2">
-            <span>{dateTime(row.starts_at, studio.timezone, studio.locale)}</span><span className="text-muted-foreground">{statusLabel(row.status)}</span>
+            <Link className="hover:underline" href={`/${slug}/calendar/${row.id}`}>{dateTime(row.starts_at, studio.timezone, studio.locale)}</Link><span className="text-muted-foreground">{statusLabel(row.status)}</span>
           </li>)}</ul> : <Empty>No appointments yet.</Empty>}
         </Section>
       </div>
