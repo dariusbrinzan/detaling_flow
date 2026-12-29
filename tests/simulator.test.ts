@@ -5,6 +5,7 @@ import { coveredPanel, meshSurfaceCovered, modelForProfile, vehicles } from "../
 import { readMeshCatalog } from "../lib/simulator/mesh-catalog"
 import bundledMeshes from "../lib/simulator/mesh-vehicles.json"
 import { configuredFilms, filmSetupFromLink, filmSetupQuery, meshSurfaceFilms, repairFilmSetup } from "../lib/simulator/film-configuration"
+import { inspectLocalGlb } from "../lib/simulator/local-glb"
 import { films } from "../lib/simulator/films"
 import { paintSurface } from "../lib/simulator/preview"
 import { translate } from "../lib/strings"
@@ -109,4 +110,26 @@ test("shared configurations preserve independent film selections, coverage and e
   assert.deepEqual(meshSurfaceFilms(layers, "chrome").map(({ film }) => film.id), ["trim-3m-g12"])
   assert.deepEqual(configuredFilms(filmSetupFromLink(micra, { wrap: "", ppf: "", chrome: "" }).setup), [])
   assert.deepEqual(configuredFilms(repairFilmSetup(saved.setup, vehicles[2])).map(({ coverage }) => coverage), ["full", "full"])
+})
+
+test("local GLB import keeps the source credit and rejects models with an external texture", async () => {
+  const localModel = new Blob([new Uint8Array(readFileSync("public/simulator/vehicles/nissan-micra-k14.glb"))])
+  const result = await inspectLocalGlb(localModel)
+  assert.equal(result.credit?.author, "Nissan France")
+  assert.equal(result.credit?.license, "CC-BY-4.0")
+
+  const json = Buffer.from(JSON.stringify({
+    asset: { version: "2.0" },
+    meshes: [{}],
+    images: [{ uri: "https://assets.example.com/image.png" }],
+  }))
+  const length = Math.ceil(json.length / 4) * 4
+  const glb = Buffer.alloc(20 + length, 32)
+  glb.writeUInt32LE(0x46546c67, 0)
+  glb.writeUInt32LE(2, 4)
+  glb.writeUInt32LE(glb.length, 8)
+  glb.writeUInt32LE(length, 12)
+  glb.writeUInt32LE(0x4e4f534a, 16)
+  json.copy(glb, 20)
+  await assert.rejects(inspectLocalGlb(new Blob([new Uint8Array(glb)])), /self-contained GLB/)
 })

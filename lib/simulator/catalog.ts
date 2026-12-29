@@ -23,7 +23,7 @@ export const meshSurfaceNames = ["body", "hood", "frontBumper", "frontFenders", 
 export type MeshSurface = typeof meshSurfaceNames[number]
 export type MeshVehicle = VehicleDetails & {
   type: "mesh"; file: string; surfaces: Partial<Record<MeshSurface, readonly string[]>>
-  hiddenMaterials?: readonly string[]; rotationY?: number; credit: Attribution
+  hiddenMaterials?: readonly string[]; rotationY?: number; credit?: Attribution
   profileMatch?: { names: readonly string[]; from: number; to: number }
 }
 export type ConfiguratorVehicle = PhotoVehicle | MeshVehicle
@@ -127,6 +127,14 @@ export function coveredPanel(panel: Panel, coverage: Coverage) {
 }
 
 export type VehicleIdentity = { make: string; model: string; year: number | null }
+
+export function meshCoverage(surfaces: Iterable<MeshSurface>): Coverage[] {
+  const available = new Set(surfaces)
+  const coverage: Coverage[] = ["full"]
+  if (available.has("hood") && available.has("frontBumper") && available.has("frontFenders")) coverage.push("front")
+  if (available.has("hood")) coverage.push("hood")
+  return coverage
+}
 
 export function meshSurfaceCovered(surface: MeshSurface, coverage: Coverage, chrome: boolean) {
   if (chrome) return surface === "chrome"

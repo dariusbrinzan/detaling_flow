@@ -4,15 +4,17 @@ import { useEffect, useRef, useState, type RefObject } from "react"
 import * as THREE from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
+import { DRACOLoader, DRACO_GLTF_CONFIG } from "three/addons/loaders/DRACOLoader.js"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import { useTranslation } from "@/components/language"
 import { type MeshSurface, type MeshVehicle, type ViewAngle } from "@/lib/simulator/catalog"
 import { meshSurfaceFilms, type FilmLayer } from "@/lib/simulator/film-configuration"
+import type { EditableMeshPart, PartAssignments } from "@/lib/simulator/local-glb"
 import { materialProfiles, type Category } from "@/lib/simulator/films"
 
 type Paint = {
-  mesh: THREE.Mesh; index: number; surface: MeshSurface
+  mesh: THREE.Mesh; index: number; id: string; surface?: MeshSurface
   original: THREE.MeshStandardMaterial; preview: THREE.MeshPhysicalMaterial
 }
 
@@ -25,6 +27,8 @@ const angles: Record<ViewAngle, [number, number, number]> = {
   rear: [4.85, 2.65, -5.55],
   side: [7.6, 1.95, 0],
 }
+
+const importGroundMaterials = new Set(["floor", "ground", "ground_occlu", "ground_occlusion", "ground_plane", "ground_shadow", "gt_shadow", "shadow_plane"])
 
 function disposeCar(object: THREE.Object3D) {
   const textures = new Set<THREE.Texture>()
@@ -42,9 +46,14 @@ function disposeCar(object: THREE.Object3D) {
   }
 }
 
-export function MeshPreview({ model, layers, angle, original, highlightedCategory, canvas, onReady }: {
+export function MeshPreview({
+  model, layers, angle, original, highlightedCategory, canvas, onReady,
+  onParts, onPick, assignments, selectedPart, yaw = 0,
+}: {
   model: MeshVehicle; layers: readonly FilmLayer[]; angle: ViewAngle; original: boolean; highlightedCategory?: Category
   canvas: RefObject<HTMLCanvasElement | null>; onReady: (ready: boolean) => void
+  onParts?: (parts: EditableMeshPart[]) => void; onPick?: (id: string) => void
+  assignments?: PartAssignments; selectedPart?: string; yaw?: number
 }) {
   const t = useTranslation()
   const host = useRef<HTMLDivElement>(null)
@@ -125,7 +134,46 @@ export function MeshPreview({ model, layers, angle, original, highlightedCategor
 
     let active = true
     let object: THREE.Group | undefined
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const manager = new THREE.LoadingManager()
+    if (onParts) manager.setURLModifier((url) => {
+      if (!url.startsWith("blob:") && !url.startsWith("data:")) throw new Error("External model resource")
+      return url
+    })
+    const draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG)
+    const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(draco)
+    const parts: EditableMeshPart[] = []
+    const meshParts = new Map<THREE.Object3D, Map<number, string>>()
+    const comparableMeshes: THREE.Object3D[] = []
+    const raycaster = new THREE.Raycaster()
+    const cursor = new THREE.Vector2()
+    let press: { x: number; y: number; id: number } | undefined
+    const onPress = (event: PointerEvent) => {
+      if (event.isPrimary && event.button === 0) press = { x: event.clientX, y: event.clientY, id: event.pointerId }
+    }
+    const onMove = (event: PointerEvent) => {
+      if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) press = undefined
+    }
+    const onCancel = (event: PointerEvent) => {
+      if (press?.id === event.pointerId) press = undefined
+    }
+    const onRelease = (event: PointerEvent) => {
+      const start = press
+      press = undefined
+      if (!start || start.id !== event.pointerId || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return
+      const { left, top, width, height } = target.getBoundingClientRect()
+      cursor.set((event.clientX - left) / width * 2 - 1, 1 - (event.clientY - top) / height * 2)
+      raycaster.setFromCamera(cursor, camera)
+      const hit = raycaster.intersectObjects(comparableMeshes, false)[0]
+      const id = hit && meshParts.get(hit.object)?.get(hit.face?.materialIndex ?? 0)
+      if (id) onPick?.(id)
+    }
+    if (onPick) {
+      target.addEventListener("pointerdown", onPress)
+      target.addEventListener("pointermove", onMove)
+      target.addEventListener("pointercancel", onCancel)
+      target.addEventListener("pointerup", onRelease)
+    }
+
     loader.loadAsync(model.file).then(({ scene: car }) => {
       if (!active) { disposeCar(car); return }
       object = car
@@ -139,31 +187,40 @@ export function MeshPreview({ model, layers, angle, original, highlightedCategor
       car.traverse((node) => {
         if (!(node instanceof THREE.Mesh)) return
         const baseMaterials = Array.isArray(node.material) ? node.material : [node.material]
-        if (baseMaterials.every((base) => model.hiddenMaterials?.includes(base.name))) {
+        if (baseMaterials.every((base) => model.hiddenMaterials?.includes(base.name) || (onParts && importGroundMaterials.has(base.name.toLowerCase())))) {
           node.visible = false
           return
         }
 
         for (const [index, base] of baseMaterials.entries()) {
           const surface = mappedMaterials.get(base.name)
-          if (!surface || !(base instanceof THREE.MeshStandardMaterial)) continue
-          resolved.add(base.name)
+          if ((!surface && !onParts) || !(base instanceof THREE.MeshStandardMaterial)) continue
+          if (surface) resolved.add(base.name)
+          const id = `part-${paint.current.length + 1}`
+          if (onParts) {
+            parts.push({ id, name: node.name, materialName: base.name })
+            if (!meshParts.has(node)) meshParts.set(node, new Map())
+            meshParts.get(node)!.set(index, id)
+          }
           const preview = new THREE.MeshPhysicalMaterial({
             color: base.color.clone(), normalMap: base.normalMap, normalScale: base.normalScale,
             aoMap: base.aoMap, aoMapIntensity: base.aoMapIntensity,
             roughness: 0.2, clearcoat: 0.93, clearcoatRoughness: 0.08,
             envMapIntensity: 0.82, side: base.side,
           })
-          paint.current.push({ mesh: node, index, surface, original: base, preview })
+          paint.current.push({ mesh: node, index, id, surface, original: base, preview })
         }
       })
 
-      if (!paint.current.length || resolved.size !== mappedMaterials.size) throw new Error("Missing mapped exterior surfaces")
+      if (!paint.current.length || (!onParts && resolved.size !== mappedMaterials.size)) throw new Error("Missing mapped exterior surfaces")
       const bounds = new THREE.Box3()
       car.traverseVisible((node) => {
-        if (node instanceof THREE.Mesh) bounds.expandByObject(node)
+        if (!(node instanceof THREE.Mesh)) return
+        bounds.expandByObject(node)
+        if (onPick) comparableMeshes.push(node)
       })
       const size = bounds.getSize(new THREE.Vector3())
+      if (bounds.isEmpty() || Math.max(size.x, size.z) <= 0) throw new Error("Empty model bounds")
       const factor = 4.8 / Math.max(size.x, size.z)
       const center = bounds.getCenter(new THREE.Vector3())
       const holder = new THREE.Group()
@@ -174,11 +231,17 @@ export function MeshPreview({ model, layers, angle, original, highlightedCategor
 
       setStatus("ready")
       render()
+      onParts?.(parts)
       onReady(true)
     }).catch(() => { if (active) setStatus("error") })
 
     return () => {
       active = false
+      target.removeEventListener("pointerdown", onPress)
+      target.removeEventListener("pointermove", onMove)
+      target.removeEventListener("pointercancel", onCancel)
+      target.removeEventListener("pointerup", onRelease)
+      draco.dispose()
       resize.disconnect()
       orbit.removeEventListener("change", render)
       orbit.dispose()
@@ -197,33 +260,35 @@ export function MeshPreview({ model, layers, angle, original, highlightedCategor
       environment.dispose()
       renderer.dispose()
     }
-  }, [model, canvas, onReady])
+  }, [model, canvas, onReady, onParts, onPick])
 
   useEffect(() => {
     const orbit = controls.current
     if (orbit) {
-      orbit.object.position.set(...angles[angle])
+      orbit.object.position.set(...angles[angle]).applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(yaw))
       orbit.update()
       refresh.current()
     }
-  }, [angle])
+  }, [angle, yaw])
 
   useEffect(() => {
     if (status !== "ready") return
     for (const binding of paint.current) {
-      const { original: base, preview, surface } = binding
-      const applied = meshSurfaceFilms(layers, surface)
+      const { original: base, preview, id } = binding
+      const surface = binding.surface ?? assignments?.[id]
+      const applied = surface ? meshSurfaceFilms(layers, surface) : []
+      const selected = id === selectedPart && !original
       const top = applied.at(-1)?.film
-      if (original || !top) {
+      if (original || (!top && !selected)) {
         applyMaterial(binding, base)
         continue
       }
 
       const pigment = applied.findLast(({ film }) => Boolean(film.color))?.film
-      const finish = materialProfiles[top.finish]
+      const finish = top ? materialProfiles[top.finish] : null
       if (pigment?.color) preview.color.set(pigment.color)
       else preview.color.copy(base.color)
-      if (highlightedCategory && applied.some(({ film }) => film.category === highlightedCategory)) {
+      if (selected || (highlightedCategory && applied.some(({ film }) => film.category === highlightedCategory))) {
         preview.color.lerp(new THREE.Color("#1684fa"), 0.35)
       }
       const map = pigment ? null : base.map
@@ -231,14 +296,14 @@ export function MeshPreview({ model, layers, angle, original, highlightedCategor
         preview.map = map
         preview.needsUpdate = true
       }
-      preview.roughness = finish.roughness
+      preview.roughness = finish?.roughness ?? base.roughness
       preview.metalness = pigment ? materialProfiles[pigment.finish].metalness : base.metalness
-      preview.clearcoat = finish.clearcoat
-      preview.clearcoatRoughness = finish.clearcoatRoughness
+      preview.clearcoat = finish?.clearcoat ?? 0
+      preview.clearcoatRoughness = finish?.clearcoatRoughness ?? 0
       applyMaterial(binding, preview)
     }
     refresh.current()
-  }, [status, layers, original, highlightedCategory])
+  }, [status, layers, original, highlightedCategory, assignments, selectedPart])
 
   return <div ref={host} className="relative h-full w-full bg-[#252b35]">
     <canvas ref={canvas} className="block h-full w-full cursor-grab touch-none active:cursor-grabbing"

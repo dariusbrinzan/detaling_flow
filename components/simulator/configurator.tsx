@@ -7,9 +7,10 @@ import { useTranslation } from "@/components/language"
 import { Field } from "@/components/record-form"
 import { Button } from "@/components/ui/button"
 import { PhotoPreview } from "./photo-preview"
-import { modelForProfile, type ConfiguratorVehicle, type Coverage, type VehicleIdentity, type ViewAngle } from "@/lib/simulator/catalog"
+import { meshCoverage, meshSurfaceNames, modelForProfile, type ConfiguratorVehicle, type Coverage, type MeshSurface, type VehicleIdentity, type ViewAngle } from "@/lib/simulator/catalog"
 import { defaultFilmIds, filmCategories, films, finishLabels, type Category, type Film } from "@/lib/simulator/films"
-import { configuredFilms, filmLabel, filmSetupFromLink, filmSetupQuery, repairFilmSetup, type SharedConfiguration } from "@/lib/simulator/film-configuration"
+import { configuredFilms, filmLabel, filmSetupFromLink, filmSetupQuery, meshSurfaceFilms, repairFilmSetup, type SharedConfiguration } from "@/lib/simulator/film-configuration"
+import type { EditableMeshPart, PartAssignments } from "@/lib/simulator/local-glb"
 import { exportPreview } from "@/lib/simulator/preview"
 import { cn } from "@/lib/utils"
 
@@ -21,11 +22,19 @@ const MeshPreview = dynamic(() => import("./mesh-preview").then((module) => modu
 const categoryNames: Record<Category, string> = { wrap: "Vinyl wrap", ppf: "Paint protection film", chrome: "Chrome delete" }
 const coverages: Record<Coverage, string> = { full: "Full body", front: "Full front", hood: "Hood only" }
 const angleNames: Record<ViewAngle, string> = { front: "Front angle", rear: "Rear angle", side: "Side view" }
+const surfaceNames: Record<MeshSurface, string> = {
+  body: "Bodywork", hood: "Hood", frontBumper: "Front bumper", frontFenders: "Front fenders",
+  mirrors: "Mirror caps", sides: "Side panels", roof: "Roof", tailgate: "Tailgate",
+  rearBumper: "Rear bumper", chrome: "Exterior chrome trim",
+}
+
 function vehicleSearchText(text: string) {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
 }
 
-export function Configurator({ catalog, profile, shared }: { catalog: readonly ConfiguratorVehicle[]; profile?: VehicleIdentity; shared?: SharedConfiguration }) {
+export function Configurator({ catalog, profile, shared, imported = false }: {
+  catalog: readonly ConfiguratorVehicle[]; profile?: VehicleIdentity; shared?: SharedConfiguration; imported?: boolean
+}) {
   const t = useTranslation()
   const profileMatch = profile && modelForProfile(profile, catalog)
   const sharedModel = catalog.find((entry) => entry.id === shared?.model)
@@ -48,6 +57,10 @@ export function Configurator({ catalog, profile, shared }: { catalog: readonly C
   const [ready, setReady] = useState(false)
   const [copied, setCopied] = useState(false)
   const [shareUrl, setShareUrl] = useState("")
+  const [parts, setParts] = useState<EditableMeshPart[]>([])
+  const [selectedPart, setSelectedPart] = useState("")
+  const [assignments, setAssignments] = useState<PartAssignments>({})
+  const [yaw, setYaw] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null)
 
   const searchTerms = vehicleSearchText(search.trim()).split(/\s+/)
@@ -57,12 +70,24 @@ export function Configurator({ catalog, profile, shared }: { catalog: readonly C
   })
   const selectableVehicles = matchingVehicles.slice(0, 100)
   if (model && !selectableVehicles.includes(model)) selectableVehicles.unshift(model)
+  const mappedSurfaces = Object.values(assignments).filter((surface) => surface !== undefined)
+  const supportedCoverage = imported ? meshCoverage(mappedSurfaces) : model?.coverage ?? ["full"]
+  const coverageOptions = supportedCoverage.includes(coverage) ? supportedCoverage : [...supportedCoverage, coverage]
+  const supportsChrome = imported ? mappedSurfaces.includes("chrome") : model?.supportsChrome
   const layers = useMemo(() => configuredFilms(setup), [setup])
+  const appliedLayers = imported ? layers.filter((layer) => mappedSurfaces.some((surface) => meshSurfaceFilms([layer], surface).length)) : layers
+  const vehicleName = model ? [model.make, model.name].filter(Boolean).join(" ") : ""
   const categoryFilms = useMemo(() => films.filter((item) => item.category === category), [category])
   const makers = [...new Set(categoryFilms.map((item) => item.maker))]
   const displayFilms = categoryFilms.filter((item) => !maker || item.maker === maker)
   const photo = model?.type === "photo" ? model.views[angle === "side" ? "front" : angle] : undefined
   const credit = photo?.credit ?? (model?.type === "mesh" ? model.credit : undefined)
+
+  function setPartSurface(value: MeshSurface | "") {
+    if (!selectedPart) return
+    setAssignments((current) => ({ ...current, [selectedPart]: value || undefined }))
+    setOriginal(false)
+  }
 
   function clearShare() {
     setCopied(false)
@@ -134,8 +159,8 @@ export function Configurator({ catalog, profile, shared }: { catalog: readonly C
     <section className="panel min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3 sm:p-4">
         <div>
-          <h2 className="text-sm font-semibold sm:text-base">{model ? `${model.make} ${model.name}` : t("Select a vehicle")}</h2>
-          {model && <p className="mt-0.5 text-xs text-muted-foreground">{model.generation} · {model.year}</p>}
+          <h2 className="text-sm font-semibold sm:text-base">{vehicleName || t("Select a vehicle")}</h2>
+          {model && <p className="mt-0.5 text-xs text-muted-foreground">{imported ? t("Imported GLB") : `${model.generation} · ${model.year}`}</p>}
         </div>
         {model && <div role="group" aria-label={t("Compare original and preview")} className="flex rounded-lg border border-border p-0.5">
           <Button type="button" variant={original ? "default" : "ghost"} className="h-8 px-3" aria-pressed={original} onClick={() => setOriginal(true)}>{t("Original")}</Button>
@@ -145,14 +170,16 @@ export function Configurator({ catalog, profile, shared }: { catalog: readonly C
       <div className="relative aspect-[4/3] min-h-55 overflow-hidden bg-[#12151a] sm:aspect-[16/11]"
         style={photo ? { aspectRatio: photo.width / photo.height } : undefined}>
         {model?.type === "mesh" && <MeshPreview key={model.id} model={model} layers={layers} angle={angle} original={original}
-          highlightedCategory={showCoverage ? category : undefined} canvas={canvas} onReady={setReady} />}
+          highlightedCategory={showCoverage ? category : undefined} canvas={canvas} onReady={setReady}
+          onParts={imported ? setParts : undefined} onPick={imported ? setSelectedPart : undefined}
+          assignments={imported ? assignments : undefined} selectedPart={assignments[selectedPart] ? undefined : selectedPart} yaw={yaw} />}
         {photo && <PhotoPreview key={photo.source} view={photo} layers={layers} original={original}
           highlightedCategory={showCoverage ? category : undefined} canvas={canvas} onReady={setReady} />}
         {!model && <div className="grid h-full place-items-center px-6 text-center">
           <p className="text-sm text-white">{profile ? t("A preview is unavailable for {0}. Choose a vehicle from the catalog.", `${profile.make} ${profile.model}`) : t("Choose a vehicle from the catalog.")}</p>
         </div>}
         {model?.type === "mesh" && ready && <span className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-lg bg-black/65 px-2.5 py-1.5 text-xs text-white">
-          <Rotate3D className="size-3.5" aria-hidden />{t("Drag to rotate")}
+          <Rotate3D className="size-3.5" aria-hidden />{t(imported ? "Click to select · drag to rotate" : "Drag to rotate")}
         </span>}
       </div>
       {model && <div className="space-y-3 p-3 sm:p-4">
@@ -165,16 +192,16 @@ export function Configurator({ catalog, profile, shared }: { catalog: readonly C
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <Button type="button" variant="outline" className="h-8 px-2.5" onClick={share}>
+            {!imported && <Button type="button" variant="outline" className="h-8 px-2.5" onClick={share}>
               {copied ? <Check aria-hidden /> : <Link2 aria-hidden />}{t(copied ? "Link copied" : "Copy link")}
-            </Button>
-            <Button type="button" variant="outline" className="h-8 px-2.5" disabled={!ready || !credit} onClick={() => {
-              if (canvas.current && credit) exportPreview(canvas.current, `${model.make} ${model.name}`, original || !layers.length ? t("Original") : layers.map(({ film: applied }) => filmLabel(applied)).join(" / "), credit)
+            </Button>}
+            <Button type="button" variant="outline" className="h-8 px-2.5" disabled={!ready} onClick={() => {
+              if (canvas.current) exportPreview(canvas.current, vehicleName, original || !appliedLayers.length ? t("Original") : appliedLayers.map(({ film: applied }) => filmLabel(applied)).join(" / "), credit)
             }}><Download aria-hidden />{t("Download preview")}</Button>
           </div>
         </div>
-        {layers.length > 0 && <ul aria-label={t("Applied films")} className="flex flex-wrap gap-2">
-          {layers.map(({ film: applied, coverage: area }) => <li key={applied.category} className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-1 text-xs">
+        {appliedLayers.length > 0 && <ul aria-label={t("Applied films")} className="flex flex-wrap gap-2">
+          {appliedLayers.map(({ film: applied, coverage: area }) => <li key={applied.category} className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-1 text-xs">
             <span>{filmLabel(applied)} · {t(applied.category === "chrome" ? "Exterior chrome trim" : coverages[area])}</span>
             <button type="button" className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label={t("Remove {0}", `${t(categoryNames[applied.category])} · ${filmLabel(applied)}`)} onClick={() => removeFilm(applied.category)}><X className="size-3.5" aria-hidden /></button>
@@ -189,7 +216,31 @@ export function Configurator({ catalog, profile, shared }: { catalog: readonly C
       </div>}
     </section>
     <aside className="space-y-4">
-      <section className="panel p-4">
+      {imported ? <section className="panel space-y-3 p-4">
+        <h2 className="font-semibold">{t("Assign vehicle surfaces")}</h2>
+        <p className="text-sm text-muted-foreground">{t("Click a part of the 3D model or choose it below, then assign its surface. Film applies only to assigned parts.")}</p>
+        <Field label={t("Model part")}>
+          <select className="control" disabled={!parts.length} value={selectedPart} onChange={(event) => {
+            setSelectedPart(event.target.value)
+            setOriginal(false)
+          }}>
+            <option value="">{t("Select a model part")}</option>
+            {parts.map((part, index) => <option key={part.id} value={part.id}>
+              {part.name || t("Part {0}", index + 1)}{part.materialName ? ` · ${part.materialName}` : ""}
+            </option>)}
+          </select>
+        </Field>
+        <Field label={t("Film surface")}>
+          <select className="control" disabled={!selectedPart} value={assignments[selectedPart] ?? ""}
+            onChange={(event) => setPartSurface(event.target.value as MeshSurface | "")}>
+            <option value="">{t("Leave original")}</option>
+            {meshSurfaceNames.map((surface) => <option key={surface} value={surface}>{t(surfaceNames[surface])}</option>)}
+          </select>
+        </Field>
+        <Button type="button" variant="outline" disabled={!ready} onClick={() => setYaw((current) => (current + 90) % 360)}>
+          <Rotate3D aria-hidden />{t("Adjust front angle")}
+        </Button>
+      </section> : <section className="panel p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">{t("Vehicle catalog")}</h2>
           <span className="text-xs text-muted-foreground">{t("{0} vehicles", catalog.length)}</span>
@@ -210,13 +261,13 @@ export function Configurator({ catalog, profile, shared }: { catalog: readonly C
         </div>
         {!matchingVehicles.length && <p className="mt-2 text-sm text-muted-foreground" role="status">{t("No configured models match this search.")}</p>}
         {matchingVehicles.length > 100 && <p className="mt-2 text-xs text-muted-foreground">{t("Search to narrow down {0} matching vehicles.", matchingVehicles.length)}</p>}
-      </section>
+      </section>}
 
       <section className="panel space-y-4 p-4">
         <h2 className="font-semibold">{t("Film catalog")}</h2>
         <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t("Film type")}>
           {filmCategories.map((item) => <button key={item} type="button"
-            disabled={item === "chrome" && !model?.supportsChrome} aria-pressed={category === item}
+            disabled={item === "chrome" && !supportsChrome} aria-pressed={category === item}
             onClick={() => changeCategory(item)}
             className={cn("min-h-10 rounded-lg border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45", category === item && "border-primary/50 bg-primary/10 text-primary dark:text-blue-300")}>
             {item === "ppf" ? "PPF" : t(categoryNames[item])}
@@ -241,7 +292,7 @@ export function Configurator({ catalog, profile, shared }: { catalog: readonly C
         </div>
         <div className="border-t border-border pt-3">
           {category !== "chrome" ? <Field label={t("Film coverage")}>
-            <select className="control" value={coverage} disabled={!film || !model || model.coverage.length < 2}
+            <select className="control" value={coverage} disabled={!film || !model || coverageOptions.length < 2}
               onChange={(event) => {
                 const value = event.target.value as Coverage
                 if (film) setSetup((current) => ({ ...current, [category]: { film, coverage: value } }))
@@ -250,7 +301,7 @@ export function Configurator({ catalog, profile, shared }: { catalog: readonly C
                 setCopied(false)
                 setShareUrl("")
               }}>
-              {(model?.coverage ?? ["full"]).map((entry) => <option key={entry} value={entry}>{t(coverages[entry as Coverage])}</option>)}
+              {coverageOptions.map((entry) => <option key={entry} value={entry}>{t(coverages[entry as Coverage])}</option>)}
             </select>
           </Field> : <p className="text-sm text-muted-foreground">{t("Mapped exterior chrome trim")}</p>}
           <button type="button" disabled={!model || !film} aria-pressed={showCoverage}

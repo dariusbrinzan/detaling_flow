@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { meshSurfaceNames, type Coverage, type MeshVehicle } from "./catalog"
+import { meshCoverage, meshSurfaceNames, type MeshSurface, type MeshVehicle } from "./catalog"
 
 const text = z.string().trim().min(1).max(200)
 const https = z.url({ protocol: /^https$/ }).max(2048).refine((value) => {
@@ -41,9 +41,7 @@ export function readMeshCatalog(input: unknown, existingIds: readonly string[] =
     const result = vehicle.safeParse(row)
     if (!result.success || ids.has(result.data.id)) continue
     const model = result.data
-    const coverage: Coverage[] = ["full"]
-    if (model.surfaces.hood && model.surfaces.frontBumper && model.surfaces.frontFenders) coverage.push("front")
-    if (model.surfaces.hood) coverage.push("hood")
+    const coverage = meshCoverage(Object.keys(model.surfaces) as MeshSurface[])
     catalog.push({ ...model, type: "mesh", supportsChrome: Boolean(model.surfaces.chrome), coverage })
     ids.add(model.id)
   }

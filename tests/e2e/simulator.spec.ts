@@ -192,3 +192,46 @@ test("the Nissan 3D catalog combines and shares a wrap, selective PPF and chrome
   expect((await pixels())[3]).toEqual(combined[3])
   await expect(applied.getByRole("listitem")).toHaveCount(2)
 })
+
+test("an imported GLB can be edited by clicking only its body or chrome meshes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1040 })
+  await page.goto("/simulator?mode=import")
+  await page.getByLabel("Choose GLB file", { exact: true }).setInputFiles("public/simulator/vehicles/nissan-micra-k14.glb")
+  await expect(page.getByText("Click to select · drag to rotate")).toBeVisible({ timeout: 20_000 })
+  const canvas = page.getByLabel("Interactive 3D vehicle preview")
+  const adjust = page.getByRole("button", { name: "Adjust front angle" })
+  await adjust.click()
+  await adjust.click()
+  const part = page.getByRole("combobox", { name: "Model part" })
+  const surface = page.getByRole("combobox", { name: "Film surface" })
+  const coordinates = [[0.68, 0.47], [0.35, 0.52], [0.56, 0.37], [0.810, 0.616]]
+  const pixels = () => canvas.evaluate((element: HTMLCanvasElement, points) => {
+    const gl = element.getContext("webgl2")!
+    return points.map(([x, y]) => {
+      const pixel = new Uint8Array(4)
+      gl.readPixels(Math.floor(x * element.width), Math.floor((1 - y) * element.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      return Array.from(pixel)
+    })
+  }, coordinates)
+  const original = await pixels()
+  const box = (await canvas.boundingBox())!
+  await canvas.click({ position: { x: box.width * coordinates[0][0], y: box.height * coordinates[0][1] } })
+  await expect(part.locator("option:checked")).toContainText("paint_hood")
+  await surface.selectOption("hood")
+  await expect.poll(async () => (await pixels())[0]).not.toEqual(original[0])
+  const body = await pixels()
+  expect(body.slice(1)).toEqual(original.slice(1))
+
+  const trim = await part.locator("option").filter({ hasText: "exterior_chrome" }).getAttribute("value")
+  await part.selectOption(trim!)
+  await surface.selectOption("chrome")
+  await page.getByRole("button", { name: "Chrome delete" }).click()
+  await expect.poll(async () => (await pixels())[3]).not.toEqual(original[3])
+  expect((await pixels()).slice(0, 3)).toEqual(body.slice(0, 3))
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download preview" }).click()
+  expect((await download).suggestedFilename()).toBe("nissan-micra-k14-detailflow.png")
+  await page.getByRole("button", { name: "Original", exact: true }).click()
+  await expect.poll(pixels).toEqual(original)
+  await expect(page.getByRole("button", { name: "Copy link" })).toHaveCount(0)
+})
