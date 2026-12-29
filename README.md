@@ -44,13 +44,18 @@ Set the Supabase variables from `supabase status`. Then run `npm run dev`, creat
 | `CRON_SECRET` | Bearer token for the notification worker |
 | `STRIPE_MODE`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe environment and server secrets. Development uses `test` |
 | `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PROFESSIONAL`, `STRIPE_PRICE_BUSINESS` | Recurring EUR prices for the three monthly plans |
+| `JFNETWORK_VIEWER_URL` | Optional public HTTPS URL for the jfnetwork viewer supplied for your deployment |
 | `DETAILFLOW_DEMO_MODE`, `DEMO_EMAIL`, `DEMO_PASSWORD` | Enable the shared Apex studio on a dedicated demo deployment |
 
 Store private values in the environment. The two variables prefixed with `NEXT_PUBLIC_` are the only keys required by client-facing code.
 
 ## Wrap simulator
 
-Open `/simulator` or follow the configurator link from a studio vehicle profile. Select the vehicle, then choose a wrap, PPF or chrome delete product from 3M, Avery Dennison or XPEL. The preview controls compare the original vehicle and the selected film. Clients can copy a link or export the view as a PNG. A linked vehicle profile opens its matching preview when supported.
+The **3D vehicle catalog** tab can display the [jfnetwork viewer](https://www.jfnet.de/en/3d-car-images) on the public and studio simulator pages. Configure `JFNETWORK_VIEWER_URL` with the public embed URL issued for your deployment. jfnetwork agrees the usage rights and viewer capabilities with each customer. With no embed URL set, the catalog tab links to the provider's [public demo](https://3d.jfnet.de/oe-cars). Vehicle records and film selections remain in DetailFlow. The 3D catalog viewer supports the provider's factory colors.
+
+The **Wrap and PPF previews** tab opens DetailFlow's film simulator. Existing links with a model and links from a studio vehicle profile still open the film simulator directly.
+
+Select the vehicle, then choose a wrap, PPF or chrome delete product from 3M, Avery Dennison or XPEL. The preview controls compare the original vehicle and the selected film. Clients can copy a link or export the view as a PNG. A linked vehicle profile opens its matching preview when supported.
 
 The catalog uses model-specific visual assets and coverage maps. The Mercedes GLC and Dacia Duster use two registered photographs with body panel masks. The BMW M4 has an interactive 3D view with a separate body paint material. Chrome delete is available for the mapped trim on the GLC. The screen preview estimates the product's color and finish under the lighting of the photograph or 3D scene.
 

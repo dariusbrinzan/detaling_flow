@@ -1,25 +1,21 @@
-import { Heading } from "@/components/records"
-import { Configurator, type SharedConfiguration } from "@/components/simulator/configurator"
+import { SimulatorPage, type SimulatorSearch } from "@/components/simulator/simulator-page"
 import { identifier } from "@/lib/forms"
-import { getTranslation } from "@/lib/translate-server"
 import { requireStudio } from "@/lib/workspace"
 
 export default async function StudioSimulator({ params, searchParams }: {
   params: Promise<{ studio: string }>
-  searchParams: Promise<SharedConfiguration & { vehicle?: string }>
+  searchParams: Promise<SimulatorSearch>
 }) {
-  const [{ studio: slug }, shared, t] = await Promise.all([params, searchParams, getTranslation()])
+  const [{ studio: slug }, search] = await Promise.all([params, searchParams])
   const { db, studio } = await requireStudio(slug)
-  const result = identifier.safeParse(shared.vehicle)
+  const result = identifier.safeParse(search.vehicle)
   const record = result.success
     ? await db.from("vehicles").select("make, model, model_year").eq("studio_id", studio.id).eq("id", result.data).maybeSingle()
     : null
   const vehicle = record?.data
-  return <>
-    <Heading title={t("Wrap simulator")} description={t("Choose a vehicle and compare branded wraps, PPF and trim finishes.")} />
-    <Configurator
-      profile={vehicle ? { make: vehicle.make, model: vehicle.model, year: vehicle.model_year } : undefined}
-      shared={shared}
-    />
-  </>
+  return <SimulatorPage
+    path={`/${slug}/simulator`}
+    profile={vehicle ? { make: vehicle.make, model: vehicle.model, year: vehicle.model_year } : undefined}
+    search={search}
+  />
 }

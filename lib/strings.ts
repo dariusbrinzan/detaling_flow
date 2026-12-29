@@ -1,6 +1,15 @@
 import type { UiLanguage } from "./ui-language"
 
 const romanian: Record<string, string> = {
+  "3D vehicle catalog": "Catalog auto 3D",
+  "3D viewer by jfnetwork": "Vizualizator 3D jfnetwork",
+  "Find your vehicle by make, model and generation in the jfnetwork 3D catalog.": "Găsește mașina după marcă, model și generație în catalogul 3D jfnetwork.",
+  "jfnetwork 3D vehicle catalog": "Catalogul auto 3D jfnetwork",
+  "Open the jfnetwork demo": "Deschide demo-ul jfnetwork",
+  "Open viewer in a new tab": "Deschide vizualizatorul în altă filă",
+  "Simulator views": "Secțiunile simulatorului",
+  "The jfnetwork viewer shows factory colors. Film previews are available for the supported vehicles in the wrap simulator.": "Vizualizatorul jfnetwork afișează culorile de fabrică. Poți simula folii pe mașinile disponibile în simulatorul de colantare.",
+  "Wrap and PPF previews": "Simulări de colant și PPF",
   "A preview is unavailable for {0}. Choose a vehicle from the catalog.": "Nu există încă o simulare pentru {0}. Alege o mașină din catalog.",
   "Adapted for this preview": "Adaptat pentru această simulare",
   "All manufacturers": "Toți producătorii",

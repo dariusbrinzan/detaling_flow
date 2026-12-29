@@ -75,3 +75,17 @@ test("the BMW body changes color without recoloring the surrounding scene", asyn
   await expect(page.getByRole("button", { name: "Rear angle" })).toHaveAttribute("aria-pressed", "true")
   await expect.poll(readPixels).not.toEqual(red)
 })
+
+test("the public catalog opens jfnetwork and links to the existing film previews in both languages", async ({ page }) => {
+  await page.goto("/simulator")
+  const catalog = page.getByRole("link", { name: "3D vehicle catalog" })
+  await expect(catalog).toHaveAttribute("aria-current", "page")
+  await expect(page.getByRole("heading", { name: "3D viewer by jfnetwork" })).toBeVisible()
+  await expect(page.getByRole("link", { name: /Open the jfnetwork demo|Open viewer in a new tab/ })).toHaveAttribute("target", "_blank")
+  await page.getByRole("link", { name: "Wrap and PPF previews" }).click()
+  await expect(page.getByRole("combobox", { name: "Vehicle", exact: true })).toBeVisible()
+  await catalog.click()
+  await page.getByRole("button", { name: "Switch to Romanian" }).click()
+  await expect(page.getByRole("link", { name: "Catalog auto 3D" })).toHaveAttribute("aria-current", "page")
+  await expect(page.getByRole("heading", { name: "Vizualizator 3D jfnetwork" })).toBeVisible()
+})
