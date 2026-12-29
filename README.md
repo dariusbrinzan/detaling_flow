@@ -12,7 +12,7 @@ Next.js App Router renders the studio and public pages. TypeScript server action
 | Customers and Vehicles | Customer profiles, files, service history, data export and deletion |
 | Calendar and Booking requests | Daily, weekly and monthly schedules, staff assignment, drag-and-drop and public requests |
 | Services | Studio catalog, prices, durations, material costs, VAT and packages |
-| Wrap simulator | Photo-based vinyl and chrome previews, make/model/year selection, before/after comparison and image export |
+| Wrap simulator | Model-specific wrap, PPF and chrome delete previews with before/after comparison and image export |
 | Quotes and Work orders | Customer approval, itemized PDFs, work orders and payment records |
 | Warranties and Inspections | QR certificates, vehicle condition reports, damage markers, photos and signatures |
 | Team and Settings | Role-based invitations, shifts, studio branding, booking and notification preferences |
@@ -44,26 +44,23 @@ Set the Supabase variables from `supabase status`. Then run `npm run dev`, creat
 | `CRON_SECRET` | Bearer token for the notification worker |
 | `STRIPE_MODE`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe environment and server secrets. Development uses `test` |
 | `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PROFESSIONAL`, `STRIPE_PRICE_BUSINESS` | Recurring EUR prices for the three monthly plans |
-| `OPENAI_API_KEY`, `OPENAI_SIMULATOR_MODEL` | Optional automatic photo rendering for signed-in studio users. The browser simulator works without these |
 | `DETAILFLOW_DEMO_MODE`, `DEMO_EMAIL`, `DEMO_PASSWORD` | Enable the shared Apex studio on a dedicated demo deployment |
 
 Store private values in the environment. The two variables prefixed with `NEXT_PUBLIC_` are the only keys required by client-facing code.
 
 ## Wrap simulator
 
-Open `/simulator` for the public simulator. Studio users can also open it from the workspace or a vehicle profile. Upload a clear JPEG, PNG or WebP of the actual vehicle. For a live browser preview, trace the body panels or the chrome trim and then choose a color and finish. The demo has pre-traced regions. The before/after slider compares the edits with the source photograph. Available materials are gloss, satin and matte, with a custom color for the body and black finishes for chrome delete.
+Open `/simulator` or follow the configurator link from a studio vehicle profile. Select the vehicle, then choose a wrap, PPF or chrome delete product from 3M, Avery Dennison or XPEL. The preview controls compare the original vehicle and the selected film. Clients can copy a link or export the view as a PNG. A linked vehicle profile opens its matching preview when supported.
 
-The browser-based preview uses the original photo's tones and reflections and keeps the file on the device. Finishes are visual estimates. The vinyl sample and real lighting determine the installed appearance. An optional automatic rendering button is available after signing in if the OpenAI key is configured. Pressing that button sends the selected photograph to OpenAI. The render is returned to the browser. Uploaded photos and renders are not saved to studio storage by the simulator. The demo does not call the image editing API. [OpenAI Image API](https://developers.openai.com/api/docs/guides/image-generation)
+The catalog uses model-specific visual assets and coverage maps. The Mercedes GLC and Dacia Duster use two registered photographs with body panel masks. The BMW M4 has an interactive 3D view with a separate body paint material. Chrome delete is available for the mapped trim on the GLC. The screen preview estimates the product's color and finish under the lighting of the photograph or 3D scene.
 
-### Catalog sources
+| Vehicle | Source assets |
+| --- | --- |
+| Mercedes-Benz GLC 220 d 4MATIC Core (X254) | [Front](https://commons.wikimedia.org/wiki/File:Mercedes-Benz_GLC_220_d_4MATIC_Core_(X254)_front.jpg) and [rear](https://commons.wikimedia.org/wiki/File:Mercedes-Benz_GLC_220_d_4MATIC_Core_(X254)_rear.jpg), CC0 |
+| Dacia Duster III | [Front](https://commons.wikimedia.org/wiki/File:2024_Dacia_Duster_front.jpg) and [rear](https://commons.wikimedia.org/wiki/File:2024_Dacia_Duster_rear.jpg) by Corvettec6r, CC BY 4.0 |
+| BMW M4 Competition (G82) | [3D asset by SRT Performance™](https://github.com/lukaizj/car-mod-saas/blob/main/public/models/ATTRIBUTION.md), CC BY 4.0 |
 
-The offline snapshot contains 922 makes and 8,112 models. The catalog combines [NHTSA vPIC](https://vpic.nhtsa.dot.gov/api/) with UK [Department for Transport and DVLA vehicle licensing data](https://www.gov.uk/government/statistical-data-sets/vehicle-licensing-statistics-data-files). It reflects the market coverage and registration names of those sources. The year suggestions are observed registration records. You can enter a missing make, model, or year manually. Run `python3 scripts/refresh-vehicle-catalog.py` to rebuild from the two sources. The UK data contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
-
-### Demo photo
-
-The sample is [studio-sedan.webp](public/simulator/studio-sedan.webp), generated with built-in ImageGen. The prompt was:
-
-> product-mockup. Make one photorealistic 3:2 landscape automotive studio photograph for a web-based vinyl wrap and chrome-delete simulator. A fictional contemporary silver-gray European sport sedan (generic, no visible branding, no front or rear license plate, no model badges), front left three-quarter angle, car facing the left. The complete car fills the middle 80% of the width, with comfortable room around the entire bumper and wheels. Show the driver's side windows and the front grille. Clearly visible thin polished silver chrome window surrounds and a chrome outline around the grille. Uncluttered neutral charcoal light-gray photography studio with realistic broad softbox highlights reflecting in the body and trim. Sharp clean panel contours and realistic materials. Dark glass, dark tires, clear neutral headlights. Static camera at about hood height. One continuous photo. No text, overlays, split-screen, frames, people, floor graphics or extra vehicles.
+Vehicle registration and attribution live in `lib/simulator/catalog.ts`. Product codes and manufacturer specifications are in `lib/simulator/films.ts`.
 
 ## Testing
 

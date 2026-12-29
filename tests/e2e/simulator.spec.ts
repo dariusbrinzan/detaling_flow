@@ -1,43 +1,77 @@
 import { expect, test } from "@playwright/test"
 
-test("public simulator compares, annotates and downloads a vehicle photo in both languages", async ({ page }) => {
-  await page.goto("/simulator")
+test.use({ launchOptions: { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } })
+test("a model-specific photo compares finishes, keeps surroundings intact and exports the chosen vehicle", async ({ page }) => {
+  await page.goto("/simulator?model=mercedes-glc-x254&film=3m-g217&coverage=hood&view=front")
   await expect(page.getByRole("heading", { name: "Wrap simulator" })).toBeVisible()
-  await page.getByLabel("Make", { exact: true }).fill("Dacia")
-  await expect(page.locator("#catalog-models option[value='DUSTER']")).toHaveCount(1)
-  await page.getByLabel("Model", { exact: true }).fill("DUSTER")
-  await expect(page.locator("#catalog-years option[value='2024']")).toHaveCount(1)
-  await page.getByLabel("Model year", { exact: true }).fill("2024")
-
+  await expect(page.getByRole("combobox", { name: "Vehicle", exact: true })).toHaveValue("mercedes-glc-x254")
+  await expect(page.getByRole("combobox", { name: "Film coverage", exact: true })).toHaveValue("hood")
   const preview = page.locator("canvas")
-  const readPreview = () => preview.evaluate((element: HTMLCanvasElement) =>
-    element.getContext("2d")?.getImageData(500, 449, 1, 1).data.toString(),
+  const readPixels = (points: number[][]) => preview.evaluate((element: HTMLCanvasElement, coordinates) =>
+    coordinates.map(([x, y]) => element.getContext("2d")?.getImageData(x, y, 1, 1).data.toString()), points,
   )
-  const originalColor = await readPreview()
-  await page.getByRole("button", { name: "Burgundy", exact: true }).click()
-  await expect.poll(readPreview).not.toBe(originalColor)
-  await page.getByLabel("Compare original and preview").fill("60")
-  await expect(preview).toHaveCSS("clip-path", "inset(0px 0px 0px 60%)")
-  const download = page.waitForEvent("download")
-  await page.getByRole("button", { name: "Download preview" }).click()
-  expect((await download).suggestedFilename()).toBe("Dacia-DUSTER-detailflow.png")
+  const points = [[410, 280], [50, 100], [650, 140], [784, 570], [915, 280]]
+  const downloadButton = page.getByRole("button", { name: "Download preview" })
+  await expect(downloadButton).toBeEnabled()
+  const wrapped = await readPixels(points)
+  await page.getByRole("button", { name: "Original", exact: true }).click()
+  await expect.poll(async () => (await readPixels(points))[0]).not.toBe(wrapped[0])
+  const original = await readPixels(points)
+  expect(wrapped[0]).not.toBe(original[0])
+  expect(wrapped.slice(1)).toEqual(original.slice(1))
 
-  await page.getByLabel("Upload photo").setInputFiles("public/simulator/studio-sedan.webp")
-  const diagram = page.getByLabel("Trace the surface on the photo")
-  await expect(diagram).toBeVisible()
-  for (const [x, y] of [[0.15, 0.41], [0.51, 0.39], [0.41, 0.48], [0.22, 0.5]]) {
-    const box = (await diagram.boundingBox())!
-    await page.mouse.click(box.x + x * box.width, box.y + y * box.height)
-  }
-  await page.getByRole("button", { name: "Close outline" }).click()
-  await expect(page.getByRole("button", { name: "Download preview" })).toBeEnabled()
+  const originalTrim = await readPixels([[179, 419]])
+  await page.getByRole("button", { name: "Chrome delete" }).click()
+  await expect.poll(() => readPixels([[179, 419]])).not.toEqual(originalTrim)
+  const chrome = await readPixels(points)
+  expect(chrome[0]).toBe(original[0])
+  await page.getByRole("button", { name: "PPF", exact: true }).click()
+  await page.getByRole("button", { name: /STEALTH/ }).click()
+  await page.getByRole("button", { name: "Highlight coverage" }).click()
+  await expect(page.getByRole("button", { name: "Hide coverage" })).toHaveAttribute("aria-pressed", "true")
+  await page.getByRole("button", { name: "Rear angle" }).click()
+  await expect(downloadButton).toBeEnabled()
+  await expect(page.getByRole("link", { name: /Asset by/ })).toHaveAttribute("href", /_rear.jpg$/)
+
+  await page.getByRole("combobox", { name: "Vehicle", exact: true }).selectOption("dacia-duster-iii")
+  await expect(page.getByRole("heading", { name: "Dacia Duster" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Chrome delete" })).toBeDisabled()
+  await expect(downloadButton).toBeEnabled()
+  const download = page.waitForEvent("download")
+  await downloadButton.click()
+  expect((await download).suggestedFilename()).toBe("Dacia-Duster-detailflow.png")
+
   await page.getByRole("button", { name: "Switch to Romanian" }).click()
   await expect(page.getByRole("heading", { name: "Simulator de colantare" })).toBeVisible()
-  await expect(page.getByLabel("Marcă", { exact: true })).toHaveValue("Dacia")
+  await expect(page.getByRole("combobox", { name: "Zone de aplicare" })).toHaveValue("full")
   await expect(page.locator("html")).toHaveAttribute("lang", "ro")
   await page.goto("/sign-in")
   await expect(page.getByRole("heading", { name: "Intră în studioul tău" })).toBeVisible()
   await page.getByRole("button", { name: "Schimbă în engleză" }).click()
   await expect(page.getByRole("heading", { name: "Sign in to your studio" })).toBeVisible()
-  await expect(page.locator("html")).toHaveAttribute("lang", "en")
+})
+
+test("the BMW body changes color without recoloring the surrounding scene", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto("/simulator?model=bmw-m4-g82")
+  await expect(page.getByText("Drag to rotate")).toBeVisible({ timeout: 20_000 })
+  const canvas = page.locator("canvas")
+  const readPixels = () => canvas.evaluate((element: HTMLCanvasElement) => {
+    const gl = element.getContext("webgl2")!
+    return [[0.35, 0.53], [0.05, 0.1]].map(([x, y]) => {
+      const pixel = new Uint8Array(4)
+      gl.readPixels(Math.floor(x * element.width), Math.floor((1 - y) * element.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      return Array.from(pixel)
+    })
+  })
+  const blue = await readPixels()
+  expect(blue[0][2]).toBeGreaterThan(blue[0][0])
+  await page.getByRole("button", { name: /Cardinal Red/ }).click()
+  await expect.poll(async () => (await readPixels())[0][0]).toBeGreaterThan(blue[0][0])
+  const red = await readPixels()
+  expect(red[0][0]).toBeGreaterThan(red[0][2])
+  expect(red[1]).toEqual(blue[1])
+  await page.getByRole("button", { name: "Rear angle" }).click()
+  await expect(page.getByRole("button", { name: "Rear angle" })).toHaveAttribute("aria-pressed", "true")
+  await expect.poll(readPixels).not.toEqual(red)
 })

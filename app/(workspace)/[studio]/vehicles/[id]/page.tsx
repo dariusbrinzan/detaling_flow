@@ -86,7 +86,7 @@ export default async function Vehicle({ params, searchParams }: {
         <Link className="text-sm text-primary hover:underline" href={`/${slug}/inspections/new?vehicle=${id}`}>{t("New inspection")}</Link>
       </Section>
       <Section title={t("Wrap simulator")}>
-        <Link className="text-sm text-primary hover:underline" href={`/${slug}/simulator?vehicle=${id}`}>{t("Preview wrap and chrome delete")}</Link>
+        <Link className="text-sm text-primary hover:underline" href={`/${slug}/simulator?vehicle=${id}`}>{t("Open vehicle configurator")}</Link>
       </Section>
       <Section title={t("Vehicle photos")}><CustomerFiles slug={slug} customer={vehicle.customer_id} vehicle={id} /></Section>
     </div>
