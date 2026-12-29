@@ -7,7 +7,7 @@ import { useTranslation } from "@/components/language"
 import { Field } from "@/components/record-form"
 import { Button } from "@/components/ui/button"
 import { PhotoPreview } from "./photo-preview"
-import { modelForProfile, vehicles, type Coverage, type VehicleIdentity, type ViewAngle } from "@/lib/simulator/catalog"
+import { modelForProfile, type ConfiguratorVehicle, type Coverage, type VehicleIdentity, type ViewAngle } from "@/lib/simulator/catalog"
 import { films, finishLabels, type Category } from "@/lib/simulator/films"
 import { exportPreview } from "@/lib/simulator/preview"
 import { cn } from "@/lib/utils"
@@ -23,23 +23,28 @@ const categories: { id: Category; label: string }[] = [
 const coverages: Record<Coverage, string> = { full: "Full body", front: "Full front", hood: "Hood only" }
 const angleNames: Record<ViewAngle, string> = { front: "Front angle", rear: "Rear angle", side: "Side view" }
 const categoryStart = { wrap: "3m-g217", ppf: "xpel-ultimate", chrome: "trim-3m-g12" } satisfies Record<Category, string>
+function vehicleSearchText(text: string) {
+  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
+}
+
 export type SharedConfiguration = { model?: string; film?: string; coverage?: string; view?: string }
 
-export function Configurator({ profile, shared }: { profile?: VehicleIdentity; shared?: SharedConfiguration }) {
+export function Configurator({ catalog, profile, shared }: { catalog: readonly ConfiguratorVehicle[]; profile?: VehicleIdentity; shared?: SharedConfiguration }) {
   const t = useTranslation()
-  const profileMatch = profile && modelForProfile(profile)
-  const sharedModel = vehicles.find((entry) => entry.id === shared?.model)
-  const [modelId, setModelId] = useState(sharedModel?.id ?? profileMatch?.id ?? (profile ? "" : vehicles[0].id))
-  const model = vehicles.find((entry) => entry.id === modelId)
+  const profileMatch = profile && modelForProfile(profile, catalog)
+  const sharedModel = catalog.find((entry) => entry.id === shared?.model)
+  const [modelId, setModelId] = useState(sharedModel?.id ?? profileMatch?.id ?? (profile ? "" : catalog[0].id))
+  const model = catalog.find((entry) => entry.id === modelId)
   const enabledFilm = films.find((entry) => entry.id === shared?.film && (entry.category !== "chrome" || model?.supportsChrome))
   const [filmId, setFilmId] = useState(enabledFilm?.id ?? categoryStart.wrap)
   const film = films.find((entry) => entry.id === filmId)!
   const [coverage, setCoverage] = useState<Coverage>(model?.coverage.find((item) => item === shared?.coverage) ?? "full")
   const [angle, setAngle] = useState<ViewAngle>(() => {
-    if (shared?.view === "rear" && (coverage !== "hood" || enabledFilm?.category === "chrome")) return "rear"
+    if (shared?.view === "rear" && (coverage !== "hood" || model?.type === "mesh" || enabledFilm?.category === "chrome")) return "rear"
     if (shared?.view === "side" && model?.type === "mesh") return "side"
     return "front"
   })
+  const [search, setSearch] = useState("")
   const [maker, setMaker] = useState("")
   const [original, setOriginal] = useState(false)
   const [showCoverage, setShowCoverage] = useState(false)
@@ -48,6 +53,13 @@ export function Configurator({ profile, shared }: { profile?: VehicleIdentity; s
   const [shareUrl, setShareUrl] = useState("")
   const canvas = useRef<HTMLCanvasElement>(null)
 
+  const searchTerms = vehicleSearchText(search.trim()).split(/\s+/)
+  const matchingVehicles = catalog.filter((entry) => {
+    const label = vehicleSearchText(`${entry.make} ${entry.name} ${entry.generation} ${entry.year}`)
+    return searchTerms.every((term) => label.includes(term))
+  })
+  const selectableVehicles = matchingVehicles.slice(0, 100)
+  if (model && !selectableVehicles.includes(model)) selectableVehicles.unshift(model)
   const categoryFilms = useMemo(() => films.filter((item) => item.category === film.category), [film.category])
   const makers = [...new Set(categoryFilms.map((item) => item.maker))]
   const displayFilms = categoryFilms.filter((item) => !maker || item.maker === maker)
@@ -55,7 +67,7 @@ export function Configurator({ profile, shared }: { profile?: VehicleIdentity; s
   const credit = photo?.credit ?? (model?.type === "mesh" ? model.credit : undefined)
 
   function changeModel(id: string) {
-    const next = vehicles.find((entry) => entry.id === id)
+    const next = catalog.find((entry) => entry.id === id)
     setModelId(id)
     setAngle("front")
     setCoverage("full")
@@ -115,7 +127,7 @@ export function Configurator({ profile, shared }: { profile?: VehicleIdentity; s
       </div>
       <div className="relative aspect-[4/3] min-h-55 overflow-hidden bg-[#12151a] sm:aspect-[16/11]"
         style={photo ? { aspectRatio: photo.width / photo.height } : undefined}>
-        {model?.type === "mesh" && <MeshPreview key={model.id} model={model} film={film} angle={angle} original={original}
+        {model?.type === "mesh" && <MeshPreview key={model.id} model={model} film={film} coverage={coverage} angle={angle} original={original}
           showCoverage={showCoverage} canvas={canvas} onReady={setReady} />}
         {photo && <PhotoPreview key={photo.source} view={photo} film={film} coverage={coverage} original={original}
           showCoverage={showCoverage} canvas={canvas} onReady={setReady} />}
@@ -130,7 +142,7 @@ export function Configurator({ profile, shared }: { profile?: VehicleIdentity; s
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Viewing angle")}>
             {(model.type === "mesh" ? ["front", "rear", "side"] as const : ["front", "rear"] as const).map((view) =>
-              <Button key={view} type="button" variant={angle === view ? "default" : "outline"} className="h-8 px-2.5" aria-pressed={angle === view} disabled={view === "rear" && coverage === "hood" && film.category !== "chrome"} onClick={() => selectAngle(view)}>
+              <Button key={view} type="button" variant={angle === view ? "default" : "outline"} className="h-8 px-2.5" aria-pressed={angle === view} disabled={view === "rear" && model.type === "photo" && coverage === "hood" && film.category !== "chrome"} onClick={() => selectAngle(view)}>
                 {t(angleNames[view])}
               </Button>,
             )}
@@ -156,17 +168,24 @@ export function Configurator({ profile, shared }: { profile?: VehicleIdentity; s
       <section className="panel p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">{t("Vehicle catalog")}</h2>
-          <span className="text-xs text-muted-foreground">{t("{0} vehicles", vehicles.length)}</span>
+          <span className="text-xs text-muted-foreground">{t("{0} vehicles", catalog.length)}</span>
         </div>
+        {catalog.length > 3 && <div className="mb-3">
+          <Field label={t("Search configured vehicles")}>
+            <input type="search" className="control" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </Field>
+        </div>}
         <div className="relative">
           <Field label={t("Vehicle")}>
             <select className="control appearance-none pr-9" value={modelId} onChange={(event) => changeModel(event.target.value)}>
               {!model && <option value="">{t("Select a vehicle")}</option>}
-              {vehicles.map((entry) => <option key={entry.id} value={entry.id}>{entry.make} {entry.name} · {entry.generation} · {entry.year}</option>)}
+              {selectableVehicles.map((entry) => <option key={entry.id} value={entry.id}>{entry.make} {entry.name} · {entry.generation} · {entry.year}</option>)}
             </select>
           </Field>
           <ChevronDown className="pointer-events-none absolute bottom-3 right-3 size-4 text-muted-foreground" aria-hidden />
         </div>
+        {!matchingVehicles.length && <p className="mt-2 text-sm text-muted-foreground" role="status">{t("No configured models match this search.")}</p>}
+        {matchingVehicles.length > 100 && <p className="mt-2 text-xs text-muted-foreground">{t("Search to narrow down {0} matching vehicles.", matchingVehicles.length)}</p>}
       </section>
 
       <section className="panel space-y-4 p-4">

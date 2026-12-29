@@ -19,7 +19,13 @@ type VehicleDetails = {
   coverage: readonly Coverage[]
 }
 export type PhotoVehicle = VehicleDetails & { type: "photo"; views: Record<PhotoAngle, PhotoView> }
-export type MeshVehicle = VehicleDetails & { type: "mesh"; file: string; paintMaterials: readonly string[]; hiddenMaterials?: readonly string[]; credit: Attribution }
+export const meshSurfaceNames = ["body", "hood", "frontBumper", "frontFenders", "mirrors", "sides", "roof", "tailgate", "rearBumper", "chrome"] as const
+export type MeshSurface = typeof meshSurfaceNames[number]
+export type MeshVehicle = VehicleDetails & {
+  type: "mesh"; file: string; surfaces: Partial<Record<MeshSurface, readonly string[]>>
+  hiddenMaterials?: readonly string[]; rotationY?: number; credit: Attribution
+  profileMatch?: { names: readonly string[]; from: number; to: number }
+}
 export type ConfiguratorVehicle = PhotoVehicle | MeshVehicle
 
 const base = "/simulator/vehicles/"
@@ -105,7 +111,7 @@ export const vehicles: readonly ConfiguratorVehicle[] = [
   },
   {
     id: "bmw-m4-g82", make: "BMW", name: "M4 Competition M Package", generation: "G82", year: "2021–2024",
-    type: "mesh", file: base + "bmw-m4.glb", paintMaterials: ["Meshesbody151Mtl", "Mesheszx1Mtl"], hiddenMaterials: ["Mesheslivery1Mtl"],
+    type: "mesh", file: base + "bmw-m4.glb", surfaces: { body: ["Meshesbody151Mtl", "Mesheszx1Mtl"] }, hiddenMaterials: ["Mesheslivery1Mtl"],
     supportsChrome: false, coverage: ["full"],
     credit: {
       author: "SRT Performance™", license: "CC BY 4.0", licenseUrl: ccBy,
@@ -122,9 +128,21 @@ export function coveredPanel(panel: Panel, coverage: Coverage) {
 
 export type VehicleIdentity = { make: string; model: string; year: number | null }
 
-export function modelForProfile(profile: VehicleIdentity) {
+export function meshSurfaceCovered(surface: MeshSurface, coverage: Coverage, chrome: boolean) {
+  if (chrome) return surface === "chrome"
+  if (surface === "chrome") return false
+  return surface === "body" ? coverage === "full" : coveredPanel(surface, coverage)
+}
+
+export function modelForProfile(profile: VehicleIdentity, catalog: readonly ConfiguratorVehicle[] = vehicles) {
   const name = `${profile.make} ${profile.model}`.toLowerCase().replace(/[- ]+/g, " ")
   if (!profile.year) return undefined
+  const year = profile.year
+  const fromCatalog = catalog.find((entry) => entry.type === "mesh" && entry.profileMatch
+    && entry.make.toLowerCase().trim() === profile.make.toLowerCase().trim()
+    && entry.profileMatch.names.some((alias) => alias.toLowerCase().trim() === profile.model.toLowerCase().trim())
+    && year >= entry.profileMatch.from && year <= entry.profileMatch.to)
+  if (fromCatalog) return fromCatalog
   if (/dacia duster/.test(name) && profile.year >= 2024) return vehicles[1]
   if (/mercedes(?: benz)? glc.*220\s*d.*core/.test(name) && profile.year >= 2023) return vehicles[0]
   if (/bmw m4 competition/.test(name) && profile.year >= 2021 && profile.year <= 2024) return vehicles[2]

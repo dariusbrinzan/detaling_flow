@@ -1,6 +1,9 @@
 import type { UiLanguage } from "./ui-language"
 
 const romanian: Record<string, string> = {
+  "Search configured vehicles": "Caută în modelele pregătite",
+  "Search to narrow down {0} matching vehicles.": "Restrânge căutarea în cele {0} mașini găsite.",
+  "No configured models match this search.": "Nu există modele pregătite care să corespundă căutării.",
   "Wrap your photo": "Colantează mașina din poză",
   "Ready-to-wrap models": "Modele pregătite pentru colantare",
   "The jfnetwork viewer shows factory colors. To apply a film, use a photo of your car or choose a ready-to-wrap model.": "Vizualizatorul jfnetwork afișează culorile de fabrică. Pentru a simula folia, folosește o poză cu mașina ta sau alege un model pregătit pentru colantare.",

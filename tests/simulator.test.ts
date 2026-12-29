@@ -1,7 +1,9 @@
 import assert from "node:assert/strict"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import test from "node:test"
-import { coveredPanel, modelForProfile, vehicles } from "../lib/simulator/catalog"
+import { coveredPanel, meshSurfaceCovered, modelForProfile, vehicles } from "../lib/simulator/catalog"
+import { readMeshCatalog } from "../lib/simulator/mesh-catalog"
+import bundledMeshes from "../lib/simulator/mesh-vehicles.json"
 import { films } from "../lib/simulator/films"
 import { paintSurface } from "../lib/simulator/preview"
 import { translate } from "../lib/strings"
@@ -10,7 +12,7 @@ test("each selectable vehicle has local visuals and an explicit coverage map", (
   for (const vehicle of vehicles) {
     if (vehicle.type === "mesh") {
       assert.ok(existsSync("public" + vehicle.file))
-      assert.ok(vehicle.paintMaterials.length > 0)
+      assert.ok(Object.keys(vehicle.surfaces).length > 0)
     } else {
       for (const view of Object.values(vehicle.views)) {
         assert.ok(existsSync("public" + view.source))
@@ -52,4 +54,38 @@ test("the language switch translates controls while preserving product names", (
   assert.equal(translate("en", "Vinyl wrap"), "Vinyl wrap")
   assert.equal(translate("ro", "Hood only"), "Doar capota")
   assert.equal(translate("ro", "Deep Blue Metallic"), "Deep Blue Metallic")
+})
+
+test("the editable GLB manifest declares separate paint, partial coverage and trim materials", () => {
+  const catalog = readMeshCatalog(bundledMeshes, vehicles.map(({ id }) => id))
+  assert.equal(catalog.length, bundledMeshes.vehicles.length)
+  for (const model of catalog) {
+    const data = readFileSync("public" + model.file)
+    assert.equal(data.toString("ascii", 0, 4), "glTF")
+    const gltf: { materials: { name: string }[] } = JSON.parse(data.toString("utf8", 20, 20 + data.readUInt32LE(12)))
+    const names = new Set(gltf.materials.map(({ name }) => name))
+    for (const material of Object.values(model.surfaces).flat()) assert.ok(names.has(material), model.id + " " + material)
+  }
+  const micra = modelForProfile({ make: "Nissan", model: "Micra K14", year: 2017 }, catalog)!
+  assert.equal(micra.id, "nissan-micra-k14-2017")
+  assert.equal(modelForProfile({ make: "Nissan", model: "Micra EV", year: 2017 }, catalog), undefined)
+  assert.deepEqual(micra.coverage, ["full", "front", "hood"])
+  assert.equal(micra.supportsChrome, true)
+  assert.equal(meshSurfaceCovered("hood", "hood", false), true)
+  assert.equal(meshSurfaceCovered("frontFenders", "hood", false), false)
+  assert.equal(meshSurfaceCovered("chrome", "full", false), false)
+  assert.equal(meshSurfaceCovered("chrome", "full", true), true)
+  assert.equal(meshSurfaceCovered("body", "full", true), false)
+})
+
+test("invalid or duplicate catalog entries cannot replace editable models", () => {
+  const seed = bundledMeshes.vehicles[0]
+  const catalog = readMeshCatalog({ version: 1, vehicles: [
+    seed,
+    { ...seed, id: "valid-glb", file: "https://assets.example.com/models/car.glb" },
+    { ...seed, id: "unsafe-link", file: "javascript:alert(1)" },
+    { ...seed, id: "missing-paint", surfaces: { chrome: ["Trim"] } },
+    { ...seed, id: "mixed-material", surfaces: { body: ["Paint"], chrome: ["Paint"] } },
+  ] }, [seed.id])
+  assert.deepEqual(catalog.map(({ id }) => id), ["valid-glb"])
 })

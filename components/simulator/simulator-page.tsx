@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Configurator, type SharedConfiguration } from "@/components/simulator/configurator"
 import { jfnetworkDemoUrl, jfnetworkViewerUrl } from "@/lib/simulator/jfnetwork"
 import { modelForProfile, type VehicleIdentity } from "@/lib/simulator/catalog"
+import { vehicleCatalog } from "@/lib/simulator/mesh-catalog-server"
 import { getTranslation } from "@/lib/translate-server"
 
 export type SimulatorSearch = SharedConfiguration & { mode?: string; vehicle?: string }
@@ -15,10 +16,15 @@ export async function SimulatorPage({ path, search, profile }: {
   search: SimulatorSearch
   profile?: VehicleIdentity
 }) {
-  const t = await getTranslation()
+  const [t, catalog] = await Promise.all([
+    getTranslation(),
+    search.mode === "catalog" || search.mode === "photo" || (!profile && !search.model && search.mode !== "films")
+      ? Promise.resolve([]) : vehicleCatalog(),
+  ])
+  const profileMatch = profile && modelForProfile(profile, catalog)
   const mode = search.mode === "catalog" || search.mode === "films" || search.mode === "photo"
     ? search.mode
-    : typeof search.model === "string" || (profile && modelForProfile(profile)) ? "films" : "photo"
+    : typeof search.model === "string" || profileMatch ? "films" : "photo"
   const showFilms = mode === "films"
   const showPhoto = mode === "photo"
   const viewer = jfnetworkViewerUrl(process.env.JFNETWORK_VIEWER_URL)
@@ -41,7 +47,7 @@ export async function SimulatorPage({ path, search, profile }: {
       </Button>
     </nav>
     {showPhoto ? <VehiclePhotoEditor vehicleName={profile ? `${profile.make} ${profile.model}` : undefined} />
-      : showFilms ? <Configurator shared={search} profile={profile && modelForProfile(profile) ? profile : undefined} />
+      : showFilms ? <Configurator catalog={catalog} shared={search} profile={profileMatch ? profile : undefined} />
       : <section className="panel overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
         <div>

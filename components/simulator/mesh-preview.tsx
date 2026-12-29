@@ -7,10 +7,18 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import { useTranslation } from "@/components/language"
-import { type MeshVehicle, type ViewAngle } from "@/lib/simulator/catalog"
+import { meshSurfaceCovered, type Coverage, type MeshSurface, type MeshVehicle, type ViewAngle } from "@/lib/simulator/catalog"
 import { materialProfiles, type Film } from "@/lib/simulator/films"
 
-type Paint = { mesh: THREE.Mesh; original: THREE.Material; preview: THREE.MeshPhysicalMaterial }
+type Paint = {
+  mesh: THREE.Mesh; index: number; surface: MeshSurface
+  original: THREE.MeshStandardMaterial; preview: THREE.MeshPhysicalMaterial
+}
+
+function applyMaterial({ mesh, index }: Paint, material: THREE.Material) {
+  if (Array.isArray(mesh.material)) mesh.material[index] = material
+  else mesh.material = material
+}
 const angles: Record<ViewAngle, [number, number, number]> = {
   front: [4.85, 2.65, 5.55],
   rear: [4.85, 2.65, -5.55],
@@ -33,8 +41,8 @@ function disposeCar(object: THREE.Object3D) {
   }
 }
 
-export function MeshPreview({ model, film, angle, original, showCoverage, canvas, onReady }: {
-  model: MeshVehicle; film: Film; angle: ViewAngle; original: boolean; showCoverage: boolean
+export function MeshPreview({ model, film, coverage, angle, original, showCoverage, canvas, onReady }: {
+  model: MeshVehicle; film: Film; coverage: Coverage; angle: ViewAngle; original: boolean; showCoverage: boolean
   canvas: RefObject<HTMLCanvasElement | null>; onReady: (ready: boolean) => void
 }) {
   const t = useTranslation()
@@ -120,8 +128,40 @@ export function MeshPreview({ model, film, angle, original, showCoverage, canvas
     loader.loadAsync(model.file).then(({ scene: car }) => {
       if (!active) { disposeCar(car); return }
       object = car
+      car.rotation.y += THREE.MathUtils.degToRad(model.rotationY ?? 0)
       car.updateMatrixWorld(true)
-      const bounds = new THREE.Box3().setFromObject(car)
+      const mappedMaterials = new Map<string, MeshSurface>()
+      for (const [surface, names] of Object.entries(model.surfaces)) {
+        for (const name of names) mappedMaterials.set(name, surface as MeshSurface)
+      }
+      const resolved = new Set<string>()
+      car.traverse((node) => {
+        if (!(node instanceof THREE.Mesh)) return
+        const baseMaterials = Array.isArray(node.material) ? node.material : [node.material]
+        if (baseMaterials.every((base) => model.hiddenMaterials?.includes(base.name))) {
+          node.visible = false
+          return
+        }
+
+        for (const [index, base] of baseMaterials.entries()) {
+          const surface = mappedMaterials.get(base.name)
+          if (!surface || !(base instanceof THREE.MeshStandardMaterial)) continue
+          resolved.add(base.name)
+          const preview = new THREE.MeshPhysicalMaterial({
+            color: base.color.clone(), normalMap: base.normalMap, normalScale: base.normalScale,
+            aoMap: base.aoMap, aoMapIntensity: base.aoMapIntensity,
+            roughness: 0.2, clearcoat: 0.93, clearcoatRoughness: 0.08,
+            envMapIntensity: 0.82, side: base.side,
+          })
+          paint.current.push({ mesh: node, index, surface, original: base, preview })
+        }
+      })
+
+      if (!paint.current.length || resolved.size !== mappedMaterials.size) throw new Error("Missing mapped exterior surfaces")
+      const bounds = new THREE.Box3()
+      car.traverseVisible((node) => {
+        if (node instanceof THREE.Mesh) bounds.expandByObject(node)
+      })
       const size = bounds.getSize(new THREE.Vector3())
       const factor = 4.8 / Math.max(size.x, size.z)
       const center = bounds.getCenter(new THREE.Vector3())
@@ -131,23 +171,6 @@ export function MeshPreview({ model, film, angle, original, showCoverage, canvas
       holder.position.set(-center.x * factor, -bounds.min.y * factor + 0.015, -center.z * factor)
       scene.add(holder)
 
-      car.traverse((node) => {
-        if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return
-        if (model.hiddenMaterials?.includes(node.material.name)) {
-          node.visible = false
-          return
-        }
-        if (!model.paintMaterials.includes(node.material.name)) return
-        const base = node.material as THREE.MeshStandardMaterial
-        const preview = new THREE.MeshPhysicalMaterial({
-          color: base.color.clone(), normalMap: base.normalMap, normalScale: base.normalScale,
-          metalness: 0.28, roughness: 0.2, clearcoat: 0.93, clearcoatRoughness: 0.08,
-          envMapIntensity: 0.82,
-        })
-        paint.current.push({ mesh: node, original: base, preview })
-      })
-
-      if (!paint.current.length) throw new Error("Missing exterior paint surface")
       setStatus("ready")
       render()
       onReady(true)
@@ -159,7 +182,7 @@ export function MeshPreview({ model, film, angle, original, showCoverage, canvas
       orbit.removeEventListener("change", render)
       orbit.dispose()
       if (object) {
-        for (const { mesh, original: base, preview } of paint.current) { mesh.material = base; preview.dispose() }
+        for (const binding of paint.current) { applyMaterial(binding, binding.original); binding.preview.dispose() }
         disposeCar(object)
       }
       paint.current = []
@@ -187,20 +210,29 @@ export function MeshPreview({ model, film, angle, original, showCoverage, canvas
   useEffect(() => {
     if (status !== "ready") return
     const finish = materialProfiles[film.finish]
-    for (const { mesh, original: base, preview } of paint.current) {
-      if (original) { mesh.material = base; continue }
-      const basePaint = base as THREE.MeshStandardMaterial
+    for (const binding of paint.current) {
+      const { original: base, preview, surface } = binding
+      if (original || !meshSurfaceCovered(surface, coverage, film.category === "chrome")) {
+        applyMaterial(binding, base)
+        continue
+      }
+
       if (film.color) preview.color.set(film.color)
-      else preview.color.copy(basePaint.color)
+      else preview.color.copy(base.color)
       if (showCoverage) preview.color.lerp(new THREE.Color("#1684fa"), 0.35)
+      const map = film.color ? null : base.map
+      if (preview.map !== map) {
+        preview.map = map
+        preview.needsUpdate = true
+      }
       preview.roughness = finish.roughness
-      preview.metalness = film.color ? finish.metalness : 0.22
+      preview.metalness = film.color ? finish.metalness : base.metalness
       preview.clearcoat = finish.clearcoat
       preview.clearcoatRoughness = finish.clearcoatRoughness
-      mesh.material = preview
+      applyMaterial(binding, preview)
     }
     refresh.current()
-  }, [status, film, original, showCoverage])
+  }, [status, film, coverage, original, showCoverage])
 
   return <div ref={host} className="relative h-full w-full bg-[#252b35]">
     <canvas ref={canvas} className="block h-full w-full cursor-grab touch-none active:cursor-grabbing"

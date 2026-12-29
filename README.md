@@ -44,6 +44,7 @@ Set the Supabase variables from `supabase status`. Then run `npm run dev`, creat
 | `CRON_SECRET` | Bearer token for the notification worker |
 | `STRIPE_MODE`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe environment and server secrets. Development uses `test` |
 | `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PROFESSIONAL`, `STRIPE_PRICE_BUSINESS` | Recurring EUR prices for the three monthly plans |
+| `VEHICLE_3D_CATALOG_URL` | Optional HTTPS manifest for licensed, editable GLB models in the film configurator |
 | `JFNETWORK_VIEWER_URL` | Optional public HTTPS URL for the jfnetwork viewer supplied for your deployment |
 | `DETAILFLOW_DEMO_MODE`, `DEMO_EMAIL`, `DEMO_PASSWORD` | Enable the shared Apex studio on a dedicated demo deployment |
 
@@ -66,6 +67,15 @@ The catalog uses model-specific visual assets and coverage maps. The Mercedes GL
 | Mercedes-Benz GLC 220 d 4MATIC Core (X254) | [Front](https://commons.wikimedia.org/wiki/File:Mercedes-Benz_GLC_220_d_4MATIC_Core_(X254)_front.jpg) and [rear](https://commons.wikimedia.org/wiki/File:Mercedes-Benz_GLC_220_d_4MATIC_Core_(X254)_rear.jpg), CC0 |
 | Dacia Duster III | [Front](https://commons.wikimedia.org/wiki/File:2024_Dacia_Duster_front.jpg) and [rear](https://commons.wikimedia.org/wiki/File:2024_Dacia_Duster_rear.jpg) by Corvettec6r, CC BY 4.0 |
 | BMW M4 Competition (G82) | [3D asset by SRT Performance™](https://github.com/lukaizj/car-mod-saas/blob/main/public/models/ATTRIBUTION.md), CC BY 4.0 |
+| Porsche 911 Turbo (930), 1975 | [3D asset by Lionsharp Studios / Karol Miklas](https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e), CC BY 4.0, adapted with optimized textures and mesh compression |
+| Fiat Punto GT (176), 1995 | [3D asset by Lionsharp Studios / Karol Miklas](https://sketchfab.com/3d-models/free-1995-fiat-punto-gt-48db6facb4b64e99b60f36b8c01185e1), CC BY 4.0, adapted with optimized textures and mesh compression |
+| Nissan Micra (K14), 2017 | [3D asset by Nissan France](https://sketchfab.com/3d-models/nissan-micra-66aa00a8fd2c44498d1541c399df3673), CC BY 4.0, adapted with separate front panels and grille trim, converted materials and optimized textures |
+| Mercedes-Benz Sprinter (W906), 2006 | [3D asset by Max](https://sketchfab.com/3d-models/mercedes-benz-sprinter-2006-f69de1315bb049c8946d57f6006acd73), CC BY 4.0, adapted with converted materials and optimized textures |
+| Tesla Model 3, pre-facelift | [3D asset by wintrez](https://sketchfab.com/3d-models/tesla-m3-model-3a602469d7874d1397efa67182198705), CC BY 4.0, adapted with converted materials and optimized textures |
+
+The editable 3D catalog reads bundled models from [`lib/simulator/mesh-vehicles.json`](lib/simulator/mesh-vehicles.json). An additional version 1 catalog can be served over HTTPS using `VEHICLE_3D_CATALOG_URL`. Its shape is `{"version":1,"vehicles":[...]}` and the bundled file shows complete model entries. Use stable IDs and self-contained GLBs with distinct materials for film surfaces. The GLB host must allow browser reads from the DetailFlow origin. Models are loaded when selected.
+
+In `surfaces`, use `body` for paint shared across the car, named panels such as `hood`, `frontBumper` and `frontFenders` for partial PPF, and `chrome` for dedicated exterior trim. Values are exact GLB material names. Keep glass, lights, tires and wheels on separate materials. Include the asset's author, original source and license in `credit`. An asset with unresolved material names is shown as unavailable. The bundled catalog stays available if the remote manifest cannot be loaded.
 
 Vehicle registration and attribution live in `lib/simulator/catalog.ts`. Product codes and manufacturer specifications are in `lib/simulator/films.ts`.
 

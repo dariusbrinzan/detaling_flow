@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "vehicles": [
+    {
+      "id": "porsche-911-930-turbo-1975",
+      "make": "Porsche",
+      "name": "911 Turbo",
+      "generation": "930",
+      "year": "1975",
+      "file": "/simulator/vehicles/porsche-930.glb",
+      "surfaces": {
+        "body": [
+          "paint"
+        ]
+      },
+      "hiddenMaterials": [
+        "coat",
+        "material_0"
+      ],
+      "profileMatch": {
+        "names": [
+          "911 Turbo",
+          "911 930 Turbo"
+        ],
+        "from": 1975,
+        "to": 1975
+      },
+      "credit": {
+        "author": "Lionsharp Studios / Karol Miklas",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e"
+      }
+    },
+    {
+      "id": "fiat-punto-gt-1995",
+      "make": "Fiat",
+      "name": "Punto GT",
+      "generation": "176",
+      "year": "1995",
+      "file": "/simulator/vehicles/fiat-punto-gt.glb",
+      "surfaces": {
+        "body": [
+          "gt_body"
+        ]
+      },
+      "hiddenMaterials": [
+        "gt_shadow"
+      ],
+      "profileMatch": {
+        "names": [
+          "Punto GT"
+        ],
+        "from": 1995,
+        "to": 1995
+      },
+      "credit": {
+        "author": "Lionsharp Studios / Karol Miklas",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://sketchfab.com/3d-models/free-1995-fiat-punto-gt-48db6facb4b64e99b60f36b8c01185e1"
+      }
+    },
+    {
+      "id": "nissan-micra-k14-2017",
+      "make": "Nissan",
+      "name": "Micra",
+      "generation": "K14",
+      "year": "2017",
+      "file": "/simulator/vehicles/nissan-micra-k14.glb",
+      "surfaces": {
+        "body": [
+          "material"
+        ],
+        "hood": [
+          "paint_hood"
+        ],
+        "frontBumper": [
+          "paint_front_bumper"
+        ],
+        "frontFenders": [
+          "paint_front_fenders"
+        ],
+        "chrome": [
+          "exterior_chrome"
+        ]
+      },
+      "hiddenMaterials": [
+        "ground_occlu"
+      ],
+      "profileMatch": {
+        "names": [
+          "Micra",
+          "Micra K14"
+        ],
+        "from": 2017,
+        "to": 2017
+      },
+      "credit": {
+        "author": "Nissan France",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://sketchfab.com/3d-models/nissan-micra-66aa00a8fd2c44498d1541c399df3673"
+      },
+      "rotationY": 180
+    },
+    {
+      "id": "mercedes-sprinter-2006",
+      "make": "Mercedes-Benz",
+      "name": "Sprinter",
+      "generation": "W906",
+      "year": "2006",
+      "file": "/simulator/vehicles/mercedes-sprinter-2006.glb",
+      "surfaces": {
+        "body": [
+          "Carrosserie",
+          "Carrosserie_5"
+        ]
+      },
+      "credit": {
+        "author": "Max",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://sketchfab.com/3d-models/mercedes-benz-sprinter-2006-f69de1315bb049c8946d57f6006acd73"
+      }
+    },
+    {
+      "id": "tesla-model-3-original",
+      "make": "Tesla",
+      "name": "Model 3",
+      "generation": "Pre-facelift",
+      "year": "2017–2020",
+      "file": "/simulator/vehicles/tesla-model-3.glb",
+      "surfaces": {
+        "body": [
+          "carpaint"
+        ],
+        "chrome": [
+          "Silver"
+        ]
+      },
+      "credit": {
+        "author": "wintrez",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://sketchfab.com/3d-models/tesla-m3-model-3a602469d7874d1397efa67182198705"
+      }
+    }
+  ]
+}

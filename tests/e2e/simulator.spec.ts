@@ -135,3 +135,36 @@ test("the photo editor applies a named body film and independently removes chrom
   await page.getByRole("button", { name: "Download preview" }).click()
   expect((await download).suggestedFilename()).toBe("Vehicle-photo-detailflow.png")
 })
+
+test("the Nissan 3D catalog model changes hood PPF and chrome independently", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto("/simulator?mode=films")
+  const search = page.getByRole("searchbox", { name: "Search configured vehicles" })
+  await search.fill("nissan micra")
+  const vehicle = page.getByRole("combobox", { name: "Vehicle", exact: true })
+  await expect(vehicle.locator("option")).toHaveCount(2)
+  await vehicle.selectOption("nissan-micra-k14-2017")
+  await expect(page.getByText("Drag to rotate")).toBeVisible({ timeout: 20_000 })
+  const canvas = page.getByLabel("Interactive 3D vehicle preview")
+  const points = [[0.68, 0.47], [0.35, 0.52], [0.56, 0.37], [0.810, 0.616]]
+  const pixels = () => canvas.evaluate((element: HTMLCanvasElement, coordinates) => {
+    const gl = element.getContext("webgl2")!
+    return coordinates.map(([x, y]) => {
+      const pixel = new Uint8Array(4)
+      gl.readPixels(Math.floor(x * element.width), Math.floor((1 - y) * element.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      return Array.from(pixel)
+    })
+  }, points)
+
+  await page.getByRole("button", { name: "Original", exact: true }).click()
+  const original = await pixels()
+  await page.getByRole("button", { name: "PPF", exact: true }).click()
+  await page.getByRole("button", { name: /ULTIMATE PLUS BLACK/ }).click()
+  await page.getByRole("combobox", { name: "Film coverage", exact: true }).selectOption("hood")
+  await expect.poll(async () => (await pixels())[0]).not.toEqual(original[0])
+  expect((await pixels()).slice(1)).toEqual(original.slice(1))
+
+  await page.getByRole("button", { name: "Chrome delete" }).click()
+  await expect.poll(async () => (await pixels())[3]).not.toEqual(original[3])
+  expect((await pixels()).slice(0, 3)).toEqual(original.slice(0, 3))
+})
