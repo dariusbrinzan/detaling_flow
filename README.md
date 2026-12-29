@@ -53,7 +53,9 @@ Store private values in the environment. The two variables prefixed with `NEXT_P
 
 The **3D vehicle catalog** tab can display the [jfnetwork viewer](https://www.jfnet.de/en/3d-car-images) on the public and studio simulator pages. Configure `JFNETWORK_VIEWER_URL` with the public embed URL issued for your deployment. jfnetwork agrees the usage rights and viewer capabilities with each customer. With no embed URL set, the catalog tab links to the provider's [public demo](https://3d.jfnet.de/oe-cars). Vehicle records and film selections remain in DetailFlow. The 3D catalog viewer supports the provider's factory colors.
 
-The **Wrap and PPF previews** tab opens DetailFlow's film simulator. Existing links with a model and links from a studio vehicle profile still open the film simulator directly.
+**Wrap your photo** opens the photo editor. Upload a JPEG, PNG, WebP or AVIF photo of the vehicle. Click visible panels to select them with MobileSAM, then refine the mask with the brush or eraser. The image is processed in the browser. The browser downloads [MobileSAM model files](https://huggingface.co/Acly/MobileSAM) and the [ONNX Runtime](https://onnxruntime.ai/docs/get-started/with-javascript/web.html) on the first assisted selection. The brush works without downloading the model. Wrap and PPF use a body selection. Chrome delete has a separate selection so both can be previewed together.
+
+**Ready-to-wrap models** opens the catalog of assets with preconfigured panels. Shared configurations and matching studio vehicle profiles open this view directly. Other vehicle profiles open the photo editor.
 
 Select the vehicle, then choose a wrap, PPF or chrome delete product from 3M, Avery Dennison or XPEL. The preview controls compare the original vehicle and the selected film. Clients can copy a link or export the view as a PNG. A linked vehicle profile opens its matching preview when supported.
 

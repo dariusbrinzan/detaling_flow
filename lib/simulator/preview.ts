@@ -55,12 +55,12 @@ export function buildPhotoMask(view: PhotoView, film: Film, coverage: Coverage) 
   return context.getImageData(0, 0, view.width, view.height).data
 }
 
-export function exportPreview(canvas: HTMLCanvasElement, name: string, label: string, credit: Attribution) {
+export function exportPreview(canvas: HTMLCanvasElement, name: string, label: string, credit?: Attribution) {
   const out = document.createElement("canvas")
   out.width = canvas.width
   const padding = Math.max(12, Math.round(out.width * 0.02))
   const font = Math.max(12, Math.round(out.width * 0.015))
-  out.height = canvas.height + font * 4 + padding * 2
+  out.height = canvas.height + font * (credit ? 4 : 1) + padding * 2
   const context = out.getContext("2d")
   if (!context) return
   context.drawImage(canvas, 0, 0)
@@ -69,10 +69,12 @@ export function exportPreview(canvas: HTMLCanvasElement, name: string, label: st
   context.fillStyle = "#ffffff"
   context.font = `600 ${font}px system-ui`
   context.fillText(`${name}  ·  ${label}`, padding, canvas.height + padding + font, out.width - 2 * padding)
-  context.fillStyle = "#c5ceda"
-  context.font = `${font}px system-ui`
-  context.fillText(`${credit.author} · ${credit.license} · DetailFlow preview`, padding, canvas.height + padding + font * 2.4, out.width - 2 * padding)
-  context.fillText(`${credit.source}  ·  ${credit.licenseUrl}`, padding, canvas.height + padding + font * 3.6, out.width - 2 * padding)
+  if (credit) {
+    context.fillStyle = "#c5ceda"
+    context.font = `${font}px system-ui`
+    context.fillText(`${credit.author} · ${credit.license} · DetailFlow preview`, padding, canvas.height + padding + font * 2.4, out.width - 2 * padding)
+    context.fillText(`${credit.source}  ·  ${credit.licenseUrl}`, padding, canvas.height + padding + font * 3.6, out.width - 2 * padding)
+  }
   const link = document.createElement("a")
   link.download = `${name.replace(/[^\p{L}\p{N}-]+/gu, "-")}-detailflow.png`
   link.href = out.toDataURL("image/png")

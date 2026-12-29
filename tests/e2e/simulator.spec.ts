@@ -79,13 +79,59 @@ test("the BMW body changes color without recoloring the surrounding scene", asyn
 test("the public catalog opens jfnetwork and links to the existing film previews in both languages", async ({ page }) => {
   await page.goto("/simulator")
   const catalog = page.getByRole("link", { name: "3D vehicle catalog" })
+  await catalog.click()
   await expect(catalog).toHaveAttribute("aria-current", "page")
   await expect(page.getByRole("heading", { name: "3D viewer by jfnetwork" })).toBeVisible()
   await expect(page.getByRole("link", { name: /Open the jfnetwork demo|Open viewer in a new tab/ })).toHaveAttribute("target", "_blank")
-  await page.getByRole("link", { name: "Wrap and PPF previews" }).click()
+  await page.getByRole("link", { name: "Ready-to-wrap models" }).click()
   await expect(page.getByRole("combobox", { name: "Vehicle", exact: true })).toBeVisible()
   await catalog.click()
   await page.getByRole("button", { name: "Switch to Romanian" }).click()
   await expect(page.getByRole("link", { name: "Catalog auto 3D" })).toHaveAttribute("aria-current", "page")
   await expect(page.getByRole("heading", { name: "Vizualizator 3D jfnetwork" })).toBeVisible()
+})
+
+test("the photo editor applies a named body film and independently removes chrome on the uploaded car", async ({ page }) => {
+  await page.goto("/simulator")
+  await expect(page.getByRole("link", { name: "Wrap your photo" })).toHaveAttribute("aria-current", "page")
+  await page.getByLabel("Upload vehicle photo", { exact: true }).setInputFiles("public/simulator/vehicles/glc-front.webp")
+  const canvas = page.getByLabel("Vehicle photo film preview")
+  const points = [[400, 280], [180, 420], [650, 140], [20, 100]]
+  const pixels = () => canvas.evaluate((element: HTMLCanvasElement, coordinates) =>
+    coordinates.map(([x, y]) => Array.from(element.getContext("2d")!.getImageData(x, y, 1, 1).data)), points,
+  )
+  const original = await pixels()
+  const position = async (x: number, y: number) => {
+    const box = (await canvas.boundingBox())!
+    return { position: { x: x * box.width / 1000, y: y * box.height / 750 } }
+  }
+
+  await page.getByRole("button", { name: "Brush", exact: true }).click()
+  const products = page.getByRole("combobox", { name: "Film product" })
+  await products.selectOption("avery-433")
+  await canvas.click(await position(400, 280))
+  await expect.poll(async () => (await pixels())[0]).not.toEqual(original[0])
+  expect((await pixels())[0][0]).toBeGreaterThan((await pixels())[0][1] + 20)
+  const wrapped = await pixels()
+  expect(wrapped[0]).not.toEqual(original[0])
+  expect(wrapped.slice(1)).toEqual(original.slice(1))
+
+  await page.getByRole("button", { name: "PPF", exact: true }).click()
+  await products.selectOption("xpel-stealth")
+  await expect.poll(pixels).not.toEqual(wrapped)
+  const protectedPaint = await pixels()
+  await page.getByRole("button", { name: "Chrome delete" }).click()
+  await canvas.click(await position(180, 420))
+  await expect.poll(async () => (await pixels())[1][0]).toBeLessThan(original[1][0])
+  expect((await pixels())[0]).toEqual(protectedPaint[0])
+  expect((await pixels()).slice(2)).toEqual(original.slice(2))
+
+  await page.getByRole("button", { name: "Show original" }).click()
+  await expect.poll(pixels).toEqual(original)
+  await page.getByRole("button", { name: "Show preview" }).click()
+  await page.getByRole("button", { name: "Undo selection" }).click()
+  await expect.poll(pixels).toEqual(protectedPaint)
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download preview" }).click()
+  expect((await download).suggestedFilename()).toBe("Vehicle-photo-detailflow.png")
 })
