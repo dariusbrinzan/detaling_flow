@@ -1,6 +1,9 @@
 import type { UiLanguage } from "./ui-language"
 
 const romanian: Record<string, string> = {
+  "Applied films": "Folii aplicate",
+  "Exterior chrome trim": "Ornamente cromate exterioare",
+  "Remove {0}": "Elimină {0}",
   "Search configured vehicles": "Caută în modelele pregătite",
   "Search to narrow down {0} matching vehicles.": "Restrânge căutarea în cele {0} mașini găsite.",
   "No configured models match this search.": "Nu există modele pregătite care să corespundă căutării.",

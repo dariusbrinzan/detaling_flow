@@ -4,6 +4,7 @@ import test from "node:test"
 import { coveredPanel, meshSurfaceCovered, modelForProfile, vehicles } from "../lib/simulator/catalog"
 import { readMeshCatalog } from "../lib/simulator/mesh-catalog"
 import bundledMeshes from "../lib/simulator/mesh-vehicles.json"
+import { configuredFilms, filmSetupFromLink, filmSetupQuery, meshSurfaceFilms, repairFilmSetup } from "../lib/simulator/film-configuration"
 import { films } from "../lib/simulator/films"
 import { paintSurface } from "../lib/simulator/preview"
 import { translate } from "../lib/strings"
@@ -88,4 +89,24 @@ test("invalid or duplicate catalog entries cannot replace editable models", () =
     { ...seed, id: "mixed-material", surfaces: { body: ["Paint"], chrome: ["Paint"] } },
   ] }, [seed.id])
   assert.deepEqual(catalog.map(({ id }) => id), ["valid-glb"])
+})
+
+test("shared configurations preserve independent film selections, coverage and empty setups", () => {
+  const micra = readMeshCatalog(bundledMeshes).find((model) => model.id === "nissan-micra-k14-2017")!
+  const old = filmSetupFromLink(micra, { film: "xpel-stealth", coverage: "hood" })
+  assert.equal(old.category, "ppf")
+  assert.equal(old.setup.ppf?.coverage, "hood")
+  assert.equal(old.setup.wrap, undefined)
+
+  const saved = filmSetupFromLink(micra, {
+    wrap: "avery-433", ppf: "xpel-stealth", ppfCoverage: "hood", chrome: "trim-3m-g12", category: "chrome",
+  })
+  const reloaded = filmSetupFromLink(micra, Object.fromEntries(filmSetupQuery(micra.id, saved.setup, saved.category, "rear")))
+  assert.deepEqual(reloaded, saved)
+  const layers = configuredFilms(reloaded.setup)
+  assert.deepEqual(meshSurfaceFilms(layers, "hood").map(({ film }) => film.id), ["avery-433", "xpel-stealth"])
+  assert.deepEqual(meshSurfaceFilms(layers, "sides").map(({ film }) => film.id), ["avery-433"])
+  assert.deepEqual(meshSurfaceFilms(layers, "chrome").map(({ film }) => film.id), ["trim-3m-g12"])
+  assert.deepEqual(configuredFilms(filmSetupFromLink(micra, { wrap: "", ppf: "", chrome: "" }).setup), [])
+  assert.deepEqual(configuredFilms(repairFilmSetup(saved.setup, vehicles[2])).map(({ coverage }) => coverage), ["full", "full"])
 })

@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react"
 import { useTranslation } from "@/components/language"
-import { type Coverage, type PhotoView } from "@/lib/simulator/catalog"
-import { type Film } from "@/lib/simulator/films"
+import { type PhotoView } from "@/lib/simulator/catalog"
+import { type FilmLayer } from "@/lib/simulator/film-configuration"
+import { type Category } from "@/lib/simulator/films"
 import { buildPhotoMask, paintSurface } from "@/lib/simulator/preview"
 
-export function PhotoPreview({ view, film, coverage, original, showCoverage, canvas, onReady }: {
-  view: PhotoView; film: Film; coverage: Coverage; original: boolean; showCoverage: boolean
+export function PhotoPreview({ view, layers, original, highlightedCategory, canvas, onReady }: {
+  view: PhotoView; layers: readonly FilmLayer[]; original: boolean; highlightedCategory?: Category
   canvas: RefObject<HTMLCanvasElement | null>; onReady: (ready: boolean) => void
 }) {
   const t = useTranslation()
@@ -30,23 +31,25 @@ export function PhotoPreview({ view, film, coverage, original, showCoverage, can
     if (!context) { setUnavailable(true); return }
     const frame = requestAnimationFrame(() => {
       context.drawImage(image, 0, 0, view.width, view.height)
-      if (!original) {
-        const maskKey = `${film.category === "chrome" ? "trim" : "paint"}/${coverage}`
-        let mask = masks.current.get(maskKey)
-        if (!mask) {
-          mask = buildPhotoMask(view, film, coverage) ?? undefined
-          if (mask) masks.current.set(maskKey, mask)
+      if (!original && layers.length) {
+        const pixels = context.getImageData(0, 0, view.width, view.height)
+        const source = layers.length > 1 ? pixels.data.slice() : pixels.data
+        for (const { film, coverage } of layers) {
+          const trim = film.category === "chrome"
+          const maskKey = trim ? "trim" : coverage
+          let mask = masks.current.get(maskKey)
+          if (!mask) {
+            mask = buildPhotoMask(view, film, coverage) ?? undefined
+            if (mask) masks.current.set(maskKey, mask)
+          }
+          if (mask) paintSurface(pixels.data, mask, film, trim ? 0.60 : view.paintReference, highlightedCategory === film.category, source)
         }
-        if (mask) {
-          const pixels = context.getImageData(0, 0, view.width, view.height)
-          paintSurface(pixels.data, mask, film, film.category === "chrome" ? 0.60 : view.paintReference, showCoverage)
-          context.putImageData(pixels, 0, 0)
-        }
+        context.putImageData(pixels, 0, 0)
       }
       onReady(true)
     })
     return () => cancelAnimationFrame(frame)
-  }, [image, view, film, coverage, original, showCoverage, canvas, onReady])
+  }, [image, view, layers, original, highlightedCategory, canvas, onReady])
 
   return <div className="relative grid h-full w-full place-items-center overflow-hidden bg-[#12151a]">
     <canvas ref={canvas} width={view.width} height={view.height} className="absolute inset-0 block h-full w-full object-contain"

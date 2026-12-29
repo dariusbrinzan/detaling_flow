@@ -5,14 +5,13 @@ import { ArrowUpRight, Download, ImagePlus, Minus, Plus, ScanLine, Undo2 } from 
 import { useTranslation } from "@/components/language"
 import { Field } from "@/components/record-form"
 import { Button } from "@/components/ui/button"
-import { films, finishLabels, type Category } from "@/lib/simulator/films"
+import { defaultFilmIds, filmCategories, films, finishLabels, type Category } from "@/lib/simulator/films"
 import type { PhotoPoint } from "@/lib/simulator/panel-selection"
 import { paintReference, readVehiclePhoto } from "@/lib/simulator/photo-workspace"
 import { exportPreview, paintSurface } from "@/lib/simulator/preview"
 
-const startFilm: Record<Category, string> = { wrap: "3m-g217", ppf: "xpel-stealth", chrome: "trim-3m-g12" }
+const initialFilms = { ...defaultFilmIds, ppf: "xpel-stealth" }
 const categoryNames: Record<Category, string> = { wrap: "Vinyl wrap", ppf: "PPF", chrome: "Chrome delete" }
-type Layer = "body" | "trim"
 type Tool = "smart" | "brush" | "erase"
 type SelectPanel = (point: PhotoPoint) => Promise<ImageData>
 type Selection = { mask: HTMLCanvasElement; history: ImageData[]; edited: boolean }
@@ -39,7 +38,7 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
   const t = useTranslation()
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLCanvasElement>(null)
-  const layers = useRef<Record<Layer, Selection> | null>(null)
+  const layers = useRef<Record<Category, Selection> | null>(null)
   const selectionModel = useRef<Promise<SelectPanel> | null>(null)
   const currentPhoto = useRef<HTMLCanvasElement | null>(null)
   const uploadVersion = useRef(0)
@@ -49,8 +48,7 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
   const drawFrame = useRef(0)
   const [photo, setPhoto] = useState<HTMLCanvasElement>()
   const [category, setCategory] = useState<Category>("wrap")
-  const [bodyFilmId, setBodyFilmId] = useState(startFilm.wrap)
-  const [trimFilmId, setTrimFilmId] = useState(startFilm.chrome)
+  const [filmIds, setFilmIds] = useState(initialFilms)
   const [tool, setTool] = useState<Tool>("smart")
   const [brushSize, setBrushSize] = useState(24)
   const [original, setOriginal] = useState(false)
@@ -58,10 +56,8 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
   const [status, setStatus] = useState<"opening" | "selecting" | null>(null)
   const [error, setError] = useState("")
   const [revision, setRevision] = useState(0)
-  const layer: Layer = category === "chrome" ? "trim" : "body"
-  const bodyFilm = films.find((entry) => entry.id === bodyFilmId)!
-  const trimFilm = films.find((entry) => entry.id === trimFilmId)!
-  const selectedFilm = layer === "trim" ? trimFilm : bodyFilm
+  const selectedFilm = films.find((entry) => entry.id === filmIds[category])!
+
 
   function updatePreview() {
     cancelAnimationFrame(drawFrame.current)
@@ -82,14 +78,16 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
     if (original) return
 
     const pixels = context.getImageData(0, 0, photo.width, photo.height)
-    for (const [region, film] of [["body", bodyFilm], ["trim", trimFilm]] as const) {
+    const source = pixels.data.slice()
+    for (const region of filmCategories) {
       const current = layers.current[region]
       if (!current.edited) continue
+      const film = films.find((entry) => entry.id === filmIds[region])!
       const mask = getLayerContext(current).getImageData(0, 0, photo.width, photo.height).data
-      paintSurface(pixels.data, mask, film, paintReference(pixels.data, mask), highlight && region === layer)
+      paintSurface(pixels.data, mask, film, paintReference(source, mask), highlight && region === category, source)
     }
     context.putImageData(pixels, 0, 0)
-  }, [bodyFilm, highlight, layer, original, photo, revision, trimFilm])
+  }, [category, filmIds, highlight, original, photo, revision])
 
   async function openPhoto(file?: File) {
     if (!file) return
@@ -110,7 +108,7 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
       selectionVersion.current++
       busySelection.current = false
       lastStroke.current = null
-      layers.current = { body: makeSelection(next), trim: makeSelection(next) }
+      layers.current = { wrap: makeSelection(next), ppf: makeSelection(next), chrome: makeSelection(next) }
       setPhoto(next)
       setOriginal(false)
       setHighlight(false)
@@ -193,7 +191,7 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
   }
 
   function startStroke(event: PointerEvent<HTMLCanvasElement>) {
-    const selection = layers.current?.[layer]
+    const selection = layers.current?.[category]
     if (!photo || !selection || status || busySelection.current || event.button !== 0) return
     const point = pointOf(event)
     setOriginal(false)
@@ -209,7 +207,7 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
   }
 
   function continueStroke(event: PointerEvent<HTMLCanvasElement>) {
-    const selection = layers.current?.[layer]
+    const selection = layers.current?.[category]
     if (!lastStroke.current || !selection) return
     const point = pointOf(event)
     stroke(event, lastStroke.current, point, selection)
@@ -217,7 +215,7 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
   }
 
   function undoSelection() {
-    const selection = layers.current?.[layer]
+    const selection = layers.current?.[category]
     const previous = selection?.history.pop()
     if (selection && previous) {
       getLayerContext(selection).putImageData(previous, 0, 0)
@@ -226,7 +224,7 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
   }
 
   function clearSelection() {
-    const selection = layers.current?.[layer]
+    const selection = layers.current?.[category]
     if (!selection) return
     const context = getLayerContext(selection)
     saveSelection(selection, context)
@@ -273,10 +271,10 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
             <Button type="button" variant={tool === "erase" ? "default" : "outline"} aria-pressed={tool === "erase"} onClick={() => setTool("erase")} disabled={Boolean(status)}>
               <Minus aria-hidden />{t("Erase")}
             </Button>
-            <Button type="button" variant="outline" onClick={undoSelection} disabled={Boolean(status) || !layers.current?.[layer].history.length}>
+            <Button type="button" variant="outline" onClick={undoSelection} disabled={Boolean(status) || !layers.current?.[category].history.length}>
               <Undo2 aria-hidden />{t("Undo selection")}
             </Button>
-            <Button type="button" variant="ghost" onClick={clearSelection} disabled={Boolean(status) || !layers.current?.[layer].edited}>
+            <Button type="button" variant="ghost" onClick={clearSelection} disabled={Boolean(status) || !layers.current?.[category].edited}>
               {t("Clear selection")}
             </Button>
           </div>
@@ -298,18 +296,17 @@ export function VehiclePhotoEditor({ vehicleName }: { vehicleName?: string }) {
     <section className="panel space-y-4 p-4">
       <h2 className="font-semibold">{t("Film catalog")}</h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("Film type")}>
-        {(["wrap", "ppf", "chrome"] as const).map((value) => <Button key={value} type="button"
+        {filmCategories.map((value) => <Button key={value} type="button"
           variant={category === value ? "default" : "outline"} className="px-2.5"
           aria-pressed={category === value} disabled={Boolean(status)} onClick={() => {
             setCategory(value)
-            if (value !== "chrome" && bodyFilm.category !== value) setBodyFilmId(startFilm[value])
             setOriginal(false)
           }}>{t(categoryNames[value])}</Button>)}
       </div>
       <Field label={t("Film product")}>
         <select className="control" value={selectedFilm.id} disabled={Boolean(status)} onChange={(event) => {
-          if (category === "chrome") setTrimFilmId(event.target.value)
-          else setBodyFilmId(event.target.value)
+          const filmId = event.target.value
+          setFilmIds((current) => ({ ...current, [category]: filmId }))
           setOriginal(false)
         }}>
           {films.filter((film) => film.category === category).map((film) =>

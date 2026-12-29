@@ -1,5 +1,7 @@
 export type Finish = "gloss" | "satin" | "matte" | "metallic"
 export type Category = "wrap" | "ppf" | "chrome"
+export const filmCategories = ["wrap", "ppf", "chrome"] as const
+export const defaultFilmIds = { wrap: "3m-g217", ppf: "xpel-ultimate", chrome: "trim-3m-g12" } satisfies Record<Category, string>
 export type Film = {
   id: string; maker: string; series: string; name: string; code?: string
   finish: Finish; color?: string; category: Category; source: string

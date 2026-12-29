@@ -5,7 +5,7 @@ function rgb(hexColor: string): [number, number, number] {
   return [1, 3, 5].map((start) => Number.parseInt(hexColor.slice(start, start + 2), 16)) as [number, number, number]
 }
 
-export function paintSurface(pixels: Uint8ClampedArray, mask: Uint8ClampedArray, film: Film, reference: number, highlightCoverage = false) {
+export function paintSurface(pixels: Uint8ClampedArray, mask: Uint8ClampedArray, film: Film, reference: number, highlightCoverage = false, source = pixels) {
   const color = film.color ? rgb(film.color) : null
   const finish = materialProfiles[film.finish]
   const trim = film.category === "chrome"
@@ -15,7 +15,7 @@ export function paintSurface(pixels: Uint8ClampedArray, mask: Uint8ClampedArray,
   for (let index = 0; index < pixels.length; index += 4) {
     const strength = mask[index + 3] / 255
     if (strength === 0) continue
-    const luminance = (pixels[index] * 0.2126 + pixels[index + 1] * 0.7152 + pixels[index + 2] * 0.0722) / 255
+    const luminance = (source[index] * 0.2126 + source[index + 1] * 0.7152 + source[index + 2] * 0.0722) / 255
     const diffuse = Math.min(1.13, Math.pow(luminance / reference, 1.32))
     const reflectance = Math.pow(Math.max(0, (luminance - reference * 0.88) / (1 - reference * 0.88)), 1.7)
     for (let channel = 0; channel < 3; channel++) {

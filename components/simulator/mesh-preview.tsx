@@ -7,8 +7,9 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import { useTranslation } from "@/components/language"
-import { meshSurfaceCovered, type Coverage, type MeshSurface, type MeshVehicle, type ViewAngle } from "@/lib/simulator/catalog"
-import { materialProfiles, type Film } from "@/lib/simulator/films"
+import { type MeshSurface, type MeshVehicle, type ViewAngle } from "@/lib/simulator/catalog"
+import { meshSurfaceFilms, type FilmLayer } from "@/lib/simulator/film-configuration"
+import { materialProfiles, type Category } from "@/lib/simulator/films"
 
 type Paint = {
   mesh: THREE.Mesh; index: number; surface: MeshSurface
@@ -41,8 +42,8 @@ function disposeCar(object: THREE.Object3D) {
   }
 }
 
-export function MeshPreview({ model, film, coverage, angle, original, showCoverage, canvas, onReady }: {
-  model: MeshVehicle; film: Film; coverage: Coverage; angle: ViewAngle; original: boolean; showCoverage: boolean
+export function MeshPreview({ model, layers, angle, original, highlightedCategory, canvas, onReady }: {
+  model: MeshVehicle; layers: readonly FilmLayer[]; angle: ViewAngle; original: boolean; highlightedCategory?: Category
   canvas: RefObject<HTMLCanvasElement | null>; onReady: (ready: boolean) => void
 }) {
   const t = useTranslation()
@@ -209,30 +210,35 @@ export function MeshPreview({ model, film, coverage, angle, original, showCovera
 
   useEffect(() => {
     if (status !== "ready") return
-    const finish = materialProfiles[film.finish]
     for (const binding of paint.current) {
       const { original: base, preview, surface } = binding
-      if (original || !meshSurfaceCovered(surface, coverage, film.category === "chrome")) {
+      const applied = meshSurfaceFilms(layers, surface)
+      const top = applied.at(-1)?.film
+      if (original || !top) {
         applyMaterial(binding, base)
         continue
       }
 
-      if (film.color) preview.color.set(film.color)
+      const pigment = applied.findLast(({ film }) => Boolean(film.color))?.film
+      const finish = materialProfiles[top.finish]
+      if (pigment?.color) preview.color.set(pigment.color)
       else preview.color.copy(base.color)
-      if (showCoverage) preview.color.lerp(new THREE.Color("#1684fa"), 0.35)
-      const map = film.color ? null : base.map
+      if (highlightedCategory && applied.some(({ film }) => film.category === highlightedCategory)) {
+        preview.color.lerp(new THREE.Color("#1684fa"), 0.35)
+      }
+      const map = pigment ? null : base.map
       if (preview.map !== map) {
         preview.map = map
         preview.needsUpdate = true
       }
       preview.roughness = finish.roughness
-      preview.metalness = film.color ? finish.metalness : base.metalness
+      preview.metalness = pigment ? materialProfiles[pigment.finish].metalness : base.metalness
       preview.clearcoat = finish.clearcoat
       preview.clearcoatRoughness = finish.clearcoatRoughness
       applyMaterial(binding, preview)
     }
     refresh.current()
-  }, [status, film, coverage, original, showCoverage])
+  }, [status, layers, original, highlightedCategory])
 
   return <div ref={host} className="relative h-full w-full bg-[#252b35]">
     <canvas ref={canvas} className="block h-full w-full cursor-grab touch-none active:cursor-grabbing"
